@@ -1,0 +1,117 @@
+.landing {
+  --ink: #152720;
+  --muted: #4a5f54;
+  --line: #dae4dd;
+  --display-font: Georgia, 'Times New Roman', serif;
+  color: var(--ink);
+  background: #fff;
+  min-height: 100vh;
+}
+
+.landing-width { width: min(100% - 3.5rem, 72rem); margin-inline: auto; }
+.landing main { max-width: none; padding: 0; }
+.landing .brand { margin: 0; }
+.landing .button { min-height: 2.85rem; padding-inline: 1rem; }
+.landing-header { border-bottom: 1px solid var(--line); }
+.landing-header-inner, .landing-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  min-height: 4.5rem;
+}
+.landing-header nav { display: flex; align-items: center; gap: 1.6rem; font-size: .94rem; font-weight: 650; }
+.landing-header nav a:not(.button):hover, .landing-footer a:not(.brand):hover {
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.landing-hero { background: #f4f6ef; }
+.landing-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  align-items: center;
+  gap: clamp(2rem, 5.5vw, 5rem);
+  padding-block: clamp(2.5rem, 6vw, 4.75rem);
+}
+.landing-kicker {
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 750;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.landing h1, .landing h2 { font-family: var(--display-font); font-weight: 400; }
+.landing h1 {
+  max-width: 11ch;
+  font-size: clamp(3.15rem, 6.15vw, 5.65rem);
+  line-height: .99;
+  letter-spacing: -.065em;
+  margin: .7rem 0 1.15rem;
+}
+.landing-summary { max-width: 28rem; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.16rem); line-height: 1.65; }
+.landing-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.6rem; }
+.landing-actions .button { min-height: 3rem; }
+.landing-photo { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .85rem; background: #e6dfce; }
+
+.landing-courses { padding-block: 3.4rem; }
+.landing-section-header { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
+.landing h2 { font-size: clamp(2.05rem, 4vw, 2.85rem); letter-spacing: -.055em; line-height: 1.06; }
+.landing-section-header p { color: var(--muted); margin-top: .45rem; }
+.landing-course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.landing .course-preview { padding: 0; gap: 0; overflow: hidden; }
+.course-preview .course-card-body { padding: .95rem 1.15rem 1rem; }
+.landing .course-preview .course-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: 0; }
+.landing .course-preview footer { margin-inline: 1.15rem; padding-block: .7rem; }
+.course-cover {
+  display: grid;
+  place-items: center;
+  min-height: 7.1rem;
+  color: #527568;
+  background: #dcebe2;
+}
+.course-cover.design { color: #805944; background: #f3e4d7; }
+.course-cover.data { color: #4d687e; background: #e0e9f0; }
+.course-cover.business { color: #806c43; background: #eee9d9; }
+.course-cover .course-icon {
+  align-self: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  color: inherit;
+  background: #ffffff75;
+  border: 1px solid currentColor;
+  font-size: 1.35rem;
+}
+
+.landing-teaching {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  background: #163d31;
+  color: #fff;
+  border-radius: .8rem;
+  padding: clamp(1.45rem, 4vw, 2.5rem);
+  margin-bottom: 3.4rem;
+}
+.landing-teaching p { max-width: 36rem; margin-top: .6rem; color: #deece4; }
+.landing-teaching .button { flex: none; }
+.landing-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .93rem; }
+.landing-footer .brand { color: var(--ink); }
+
+@media (max-width: 820px) {
+  .landing-hero-inner { gap: 1.5rem; }
+  .landing h1 { font-size: clamp(2.85rem, 7.4vw, 4.35rem); }
+}
+
+@media (max-width: 640px) {
+  .landing-width { width: calc(100% - 2rem); }
+  .landing-header-inner { flex-wrap: wrap; padding-block: .75rem; }
+  .landing-header nav { gap: .4rem 1rem; flex-wrap: wrap; }
+  .landing-header nav .button { min-height: 2.45rem; padding-inline: .7rem; }
+  .landing-hero-inner, .landing-course-grid { grid-template-columns: minmax(0, 1fr); }
+  .landing-hero-inner { padding-block: 1.9rem; }
+  .landing-photo { aspect-ratio: 4 / 3; }
+  .landing-courses { padding-block: 2.4rem; }
+  .landing-teaching { flex-direction: column; align-items: flex-start; margin-bottom: 2.4rem; }
+}

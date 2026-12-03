@@ -1,0 +1,13 @@
+{
+  "name": "learnhub-notifications",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "dependencies": {
+    "amqplib": "0.10.9",
+    "express": "5.1.0",
+    "jsonwebtoken": "9.0.3",
+    "mongodb": "6.21.0"
+  }
+}

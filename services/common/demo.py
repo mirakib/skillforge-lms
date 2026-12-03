@@ -1,0 +1,4 @@
+from uuid import UUID
+
+INSTRUCTOR_ID = UUID("556a9544-df42-4eee-9cbd-f19fed24bee2")
+STUDENT_ID = UUID("796f2699-7c29-457b-9ed6-4507a0ae722f")
