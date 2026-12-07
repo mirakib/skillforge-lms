@@ -1,0 +1,11 @@
+**
+!services/
+!services/**
+services/**/.env
+services/**/.env.*
+services/**/.git
+services/**/node_modules
+services/**/__pycache__
+services/**/.pytest_cache
+services/**/.venv
+services/frontend/dist
