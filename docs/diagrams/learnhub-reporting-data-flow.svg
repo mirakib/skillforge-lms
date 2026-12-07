@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 638" width="1240" height="638" role="img" aria-labelledby="title description">
+  <title id="title">LearnHub daily reporting design</title>
+  <desc id="description">Planned operating-day pipeline · daily enrollment and completion counts</desc>
+  <rect x="0" y="0" width="1240" height="638" rx="0" fill="#F4F7FB" stroke="#F4F7FB" stroke-width="1.5"/>
+  <text x="34" y="52" fill="#142842" font-family="Segoe UI, sans-serif" font-size="33" font-weight="700">LearnHub daily reporting design</text>
+  <text x="35" y="79" fill="#49617C" font-family="Segoe UI, sans-serif" font-size="16" font-weight="400">Planned operating-day pipeline · daily enrollment and completion counts</text>
+  <rect x="35" y="316" width="1170" height="153" rx="18" fill="#E8EFF8" stroke="#E8EFF8" stroke-width="1.5"/>
+  <text x="53" y="344" fill="#49617C" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">DATABRICKS JOB · STARTS AFTER CONFIRMED UPLOAD</text>
+  <polyline points="299,224 335,224" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="335,224 325,219.5 325,228.5" fill="#3A5777"/>
+  <polyline points="599,224 635,224" fill="none" stroke="#216659" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="635,224 625,219.5 625,228.5" fill="#216659"/>
+  <polyline points="525,167 525,125 1070,125 1070,167" fill="none" stroke="#2460A7" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="1070,167 1074.5,157 1065.5,157" fill="#2460A7"/>
+  <text x="642" y="115" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700">The export job pushes the same file through the Files API</text>
+  <polyline points="1070,280 1070,355" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="1070,355 1074.5,345 1065.5,345" fill="#3A5777"/>
+  <polyline points="935,402 899,402" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="899,402 909,406.5 909,397.5" fill="#3A5777"/>
+  <polyline points="635,402 599,402" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="599,402 609,406.5 609,397.5" fill="#3A5777"/>
+  <polyline points="335,402 299,402" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="299,402 309,406.5 309,397.5" fill="#3A5777"/>
+  <polyline points="770,455 770,492" fill="none" stroke="#9A3930" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="770,492 774.5,482 765.5,482" fill="#9A3930"/>
+  <rect x="35" y="167" width="264" height="113" rx="14" fill="#EAF6F3" stroke="#67A899" stroke-width="1.5"/>
+  <text x="52" y="190" fill="#216659" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">APPLICATION SOURCE</text>
+  <text x="52" y="217" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Enrollments DB</text>
+  <text x="52" y="239" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Changed rows by updated_at</text>
+  <text x="52" y="258" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Event timestamps in UTC</text>
+  <rect x="335" y="167" width="264" height="113" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="352" y="190" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">BEFORE PROD SHUTDOWN</text>
+  <text x="352" y="217" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Scheduled export</text>
+  <text x="352" y="239" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Read-only extract by window</text>
+  <text x="352" y="258" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Retry the same batch on failure</text>
+  <rect x="635" y="167" width="264" height="113" rx="14" fill="#EAF6F3" stroke="#67A899" stroke-width="1.5"/>
+  <text x="652" y="190" fill="#216659" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">PRIVATE STORAGE</text>
+  <text x="652" y="217" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">S3 raw extracts</text>
+  <text x="652" y="239" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Dated, unchanged export files</text>
+  <text x="652" y="258" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Retained for replay and rebuild</text>
+  <rect x="935" y="167" width="270" height="113" rx="14" fill="#EAF6F3" stroke="#67A899" stroke-width="1.5"/>
+  <text x="952" y="190" fill="#216659" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">PRIVATE WORKSPACE</text>
+  <text x="952" y="217" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Unity Catalog volume</text>
+  <text x="952" y="239" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Upload the identical export file</text>
+  <text x="952" y="258" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Confirm receipt before loading</text>
+  <rect x="935" y="355" width="269" height="100" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="952" y="378" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">DATABRICKS · BRONZE</text>
+  <text x="952" y="405" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Land raw data</text>
+  <text x="952" y="427" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Load the batch for the job date</text>
+  <rect x="635" y="355" width="264" height="100" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="652" y="378" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">DATABRICKS · SILVER</text>
+  <text x="652" y="405" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Clean and validate</text>
+  <text x="652" y="427" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Type, deduplicate, reconcile</text>
+  <rect x="335" y="355" width="264" height="100" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="352" y="378" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">DATABRICKS · GOLD</text>
+  <text x="352" y="405" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Calculate daily counts</text>
+  <text x="352" y="427" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Aggregate after checks pass</text>
+  <rect x="35" y="355" width="264" height="100" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="52" y="378" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">AUTHORIZED CLIENT</text>
+  <text x="52" y="405" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Dashboard</text>
+  <text x="52" y="427" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Display the latest validated data</text>
+  <rect x="635" y="492" width="569" height="109" rx="14" fill="#FFF0EE" stroke="#D19992" stroke-width="1.5"/>
+  <text x="652" y="515" fill="#9A3930" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">FAILED RUN OR QUALITY CHECK</text>
+  <text x="652" y="542" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Email the recipient</text>
+  <text x="652" y="564" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Include report date, failed step, and reason.</text>
+  <text x="652" y="583" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Keep the last validated dashboard available.</text>
+  <text x="37" y="516" fill="#142842" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700">Replay and rebuild</text>
+  <text x="37" y="541" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="15" font-weight="400">Run by date and merge on stable keys.</text>
+  <text x="37" y="567" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="15" font-weight="400">Rebuild derived tables from retained raw files.</text>
+</svg>

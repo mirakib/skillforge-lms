@@ -1,0 +1,32 @@
+---
+title: FIG-01 LearnHub multiservice architecture
+---
+flowchart LR
+    actor["Student or instructor"]
+    subgraph local["Docker Compose baseline"]
+        web["React and Nginx<br/>localhost:8080"]
+        users["Users · FastAPI"]
+        courses["Courses · FastAPI"]
+        enroll["Enrollments · FastAPI<br/>includes outbox worker"]
+        notify["Notifications · Express"]
+        subgraph pg["Shared PostgreSQL · private"]
+            udb[("users_db")]
+            cdb[("courses_db")]
+            edb[("enrollment_db")]
+        end
+        mongo[("MongoDB · notifications_db")]
+        rabbit["RabbitMQ · learnhub.notifications.v1"]
+        web -->|/api/users| users
+        web -->|/api/courses| courses
+        web -->|/api/enrollments| enroll
+        web -->|/api/notifications| notify
+        users --> udb
+        courses --> cdb
+        enroll --> edb
+        enroll -->|Published course and ownership| courses
+        enroll -->|Learner profile| users
+        enroll -->|Persistent event| rabbit
+        rabbit -->|Delivery| notify
+        notify --> mongo
+    end
+    actor --> web
