@@ -1,5 +1,6 @@
 import React from 'react';
-import studySession from './assets/study-session.jpg';
+import { ArrowRight } from 'lucide-react';
+import studyDesk from './assets/study-desk.jpg';
 import { Brand, CourseCard, LoadState, SkipLink, useLoad } from './ui';
 
 export default function Landing({ request, user, dashboard }) {
@@ -28,12 +29,11 @@ export default function Landing({ request, user, dashboard }) {
             <h1>Build skills that move you forward.</h1>
             <p className="landing-summary">Explore technology, design, business, and data. Work through practical lessons and pick up where you left off.</p>
             <div className="landing-actions">
-              <a className="button primary" href="#/catalog">Explore courses</a>
+              <a className="button primary" href="#/catalog">Explore courses <ArrowRight size={18} aria-hidden="true" /></a>
               <a className="button" href={user ? `#${dashboard}` : '#/register'}>{user ? 'Open workspace' : 'Create a free account'}</a>
             </div>
           </div>
-          <img className="landing-photo" src={studySession} alt="A learner writing in a notebook beside her laptop"
-            width="1200" height="900" fetchPriority="high" />
+          <img className="landing-photo" src={studyDesk} alt="" width="1448" height="1086" fetchPriority="high" />
         </div>
       </section>
 
@@ -44,7 +44,7 @@ export default function Landing({ request, user, dashboard }) {
         </div>
         <LoadState state={courses}>{all => all.length
           ? <div className="landing-course-grid">{all.slice(0, 3).map(course =>
-              <CourseCard key={course.id} course={course} preview />)}</div>
+              <CourseCard key={course.id} course={course} />)}</div>
           : <p className="panel state">Courses will appear here when instructors publish them.</p>}
         </LoadState>
       </section>

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, BookOpen, BookOpenText, BriefcaseBusiness, ChartNoAxesColumnIncreasing, CodeXml, PenTool } from 'lucide-react';
 
 export const categories = ['Technology', 'Design', 'Business', 'Data'];
 export const levels = ['Beginner', 'Intermediate', 'Advanced'];
 
 export function Brand() {
-  return <a className="brand" href="#/"><span className="brand-mark" aria-hidden="true"><i /><i /></span>LearnHub</a>;
+  return <a className="brand" href="#/"><span className="brand-mark" aria-hidden="true"><BookOpen size={20} /></span>LearnHub</a>;
 }
 
 export function SkipLink() {
@@ -53,25 +54,29 @@ export function LoadState({ state, children }) {
   return children(state.data);
 }
 
+const courseIcons = { Technology: CodeXml, Design: PenTool, Business: BriefcaseBusiness, Data: ChartNoAxesColumnIncreasing };
+
 export function CourseIcon({ category }) {
-  const symbols = { Technology: '</>', Design: '◇', Business: '▤', Data: '▥' };
-  return <span className={`course-icon ${category.toLowerCase()}`} aria-hidden="true">{symbols[category]}</span>;
+  const Icon = courseIcons[category];
+  return <span className={`course-icon ${category.toLowerCase()}`} aria-hidden="true"><Icon strokeWidth={1.8} /></span>;
 }
 
 export function LessonCount({ count }) {
-  return <span>{count} {count === 1 ? 'lesson' : 'lessons'}</span>;
+  return <span className="lesson-count"><BookOpenText size={15} aria-hidden="true" />{count} {count === 1 ? 'lesson' : 'lessons'}</span>;
 }
 
-export function CourseCard({ course, preview = false }) {
-  const icon = <CourseIcon category={course.category} />;
-  return <article className={`panel course-card${preview ? ' course-preview' : ''}`}>
-    {preview ? <div className={`course-cover ${course.category.toLowerCase()}`}>{icon}</div> : icon}
+export function CourseCard({ course }) {
+  return <article className="panel course-card">
+    <div className={`course-cover ${course.category.toLowerCase()}`}><CourseIcon category={course.category} /></div>
     <div className="course-card-body">
       <p className="category">{course.category}</p>
       <h3><a href={`#/course/${course.id}`}>{course.title}</a></h3>
       <p className="course-description">{course.description}</p>
     </div>
-    <footer><span>{course.level}</span><LessonCount count={course.lesson_count} /></footer>
+    <footer>
+      <LessonCount count={course.lesson_count} /><span>{course.level}</span>
+      <ArrowUpRight className="course-arrow" size={17} aria-hidden="true" />
+    </footer>
   </article>;
 }
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Search } from 'lucide-react';
 import { CourseCard, CourseIcon, ErrorMessage, LessonCount, LoadState, Progress, Select, categories, levels, useLoad } from './ui';
 
 function Heading({ title, children, action }) {
@@ -20,7 +21,10 @@ export function Catalog({ request }) {
         <h2 id="catalog-heading">Explore courses</h2>
         <div className="filters">
           <label className="sr-only" htmlFor="course-search">Search courses</label>
-          <input id="course-search" type="search" placeholder="Search courses" value={search} onChange={event => setSearch(event.target.value)} />
+          <div className="search-field">
+            <Search size={16} aria-hidden="true" />
+            <input id="course-search" type="search" placeholder="Search courses" value={search} onChange={event => setSearch(event.target.value)} />
+          </div>
           <label className="sr-only" htmlFor="course-category">Category</label>
           <Select id="course-category" value={category} onChange={event => setCategory(event.target.value)}>
             {['All categories', ...categories].map(option => <option key={option}>{option}</option>)}
@@ -57,7 +61,7 @@ export function CourseDetails({ request, id, user }) {
   }
 
   return <>
-    <a className="back-link" href="#/catalog">Course catalog</a>
+    <a className="back-link" href="#/catalog"><ArrowLeft size={16} aria-hidden="true" />Course catalog</a>
     <LoadState state={state}>{({ course, enrollment }) => <div className="detail-grid">
       <section className="panel detail-main">
         <CourseIcon category={course.category} />
@@ -108,7 +112,7 @@ export function Dashboard({ request, user }) {
 export function Learning({ request, id }) {
   const state = useLoad(signal => request(`enrollments/${id}/learn`, { signal }), [request, id]);
   return <>
-    <a className="back-link" href="#/dashboard">My learning</a>
+    <a className="back-link" href="#/dashboard"><ArrowLeft size={16} aria-hidden="true" />My learning</a>
     <LoadState state={state}>{data => <LessonReader request={request} data={data} />}</LoadState>
   </>;
 }
@@ -138,13 +142,16 @@ function LessonReader({ request, data }) {
     <Heading title={course.title}>{enrollment.completed_at ? 'Course completed' : 'Course in progress'}</Heading>
     <div className="learning-grid">
       <aside className="panel syllabus"><h2>Course content</h2><Progress value={enrollment.progress} />
-        <ol>{course.lessons.map((item, index) => <li key={item.id}>
-          <button className={index === selected ? 'selected' : ''} aria-current={index === selected ? 'step' : undefined}
-            onClick={() => { setSelected(index); setError(''); }} disabled={busy}>
-            <span className="lesson-number">{enrollment.completed_lesson_ids.includes(item.id) ? '✓' : index + 1}</span>
-            <span>{item.title}{enrollment.completed_lesson_ids.includes(item.id) && <span className="sr-only">, completed</span>}</span>
-          </button>
-        </li>)}</ol>
+        <ol>{course.lessons.map((item, index) => {
+          const completed = enrollment.completed_lesson_ids.includes(item.id);
+          return <li key={item.id}>
+            <button className={index === selected ? 'selected' : ''} aria-current={index === selected ? 'step' : undefined}
+              onClick={() => { setSelected(index); setError(''); }} disabled={busy}>
+              <span className="lesson-number">{completed ? <Check size={16} aria-hidden="true" /> : index + 1}</span>
+              <span>{item.title}{completed && <span className="sr-only">, completed</span>}</span>
+            </button>
+          </li>;
+        })}</ol>
       </aside>
       <article className="panel lesson-content">
         <p className="category">Lesson {selected + 1} of {course.lessons.length}</p>
@@ -155,7 +162,9 @@ function LessonReader({ request, data }) {
         <footer className="actions">
           {done ? <span className="badge success" role="status">Completed</span>
             : <button className="button primary" onClick={complete} disabled={busy}>{busy ? 'Saving…' : 'Mark lesson complete'}</button>}
-          {selected + 1 < course.lessons.length && <button className="button" disabled={busy} onClick={() => { setSelected(selected + 1); setError(''); }}>Next lesson</button>}
+          {selected + 1 < course.lessons.length && <button className="button" disabled={busy} onClick={() => { setSelected(selected + 1); setError(''); }}>
+            Next lesson <ArrowRight size={16} aria-hidden="true" />
+          </button>}
         </footer>
       </article>
     </div>
@@ -180,7 +189,7 @@ export function CourseEditor({ request, id }) {
   const isNew = id === 'new';
   const state = useLoad(signal => isNew ? Promise.resolve(null) : request(`courses/${id}/manage`, { signal }), [request, id, isNew]);
   return <>
-    <a className="back-link" href="#/studio">Instructor studio</a>
+    <a className="back-link" href="#/studio"><ArrowLeft size={16} aria-hidden="true" />Instructor studio</a>
     <LoadState state={state}>{course => <Editor request={request} initialCourse={course} />}</LoadState>
   </>;
 }

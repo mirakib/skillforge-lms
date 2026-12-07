@@ -22,17 +22,11 @@ Get-Content .env.example | ForEach-Object {
 
 ```sh
 docker login dhi.io
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps -a
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The default stack uses Docker Hardened Images for the application bases and PostgreSQL. Docker Official Images provide MongoDB and RabbitMQ.
-
-If the Hardened Images registry is unavailable, start the stack with the official image override.
-
-```sh
-docker compose -f docker-compose.yml -f compose.official.yml up --build -d
-```
+Open [http://localhost:8080](http://localhost:8080). The Compose stack uses Docker Hardened Images for its build stages and infrastructure services. The `learnhub-dhi` project creates its own local volumes.
 
 On a Windows host where Docker is installed in Ubuntu WSL, run the Docker commands from Ubuntu or prefix them with `wsl --exec` from PowerShell.
 
@@ -43,7 +37,7 @@ On a Windows host where Docker is installed in Ubuntu WSL, run the Docker comman
 | Instructor | `instructor@learnhub.example.com` | Value of `DEMO_PASSWORD` at first seed |
 | Student | `student@learnhub.example.com` | Value of `DEMO_PASSWORD` at first seed |
 
-The demo seed includes three published courses. The instructor account is provisioned with demo data. Register in the browser to create additional student accounts.
+The demo seed includes eleven published courses across technology, design, data, and business. The instructor account is provisioned with demo data. Register in the browser to create additional student accounts.
 
 ## Project guide
 

@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Bell, BookOpen, LayoutGrid, Presentation, SlidersHorizontal } from 'lucide-react';
 import { api } from './api';
 import Landing from './landing';
 import { CourseDetails, Dashboard, Learning, Studio, CourseEditor, Catalog } from './views';
 import { Brand, ErrorMessage, Loading, SkipLink, initials } from './ui';
+import '@fontsource-variable/dm-sans';
+import '@fontsource/instrument-serif/latin-400.css';
 import './style.css';
 import './landing.css';
 
@@ -139,9 +142,9 @@ function App() {
       <Brand />
       <nav aria-label="Main navigation">
         <span className="nav-label">Workspace</span>
-        {user && <Nav route={dashboard} active={active} glyph="▤">{studio ? 'Instructor studio' : 'My learning'}</Nav>}
-        <Nav route="/catalog" active={active} glyph="▦">Course catalog</Nav>
-        {user && <Nav route="/profile" active={active} glyph="◎">My profile</Nav>}
+        {user && <Nav route={dashboard} active={active} icon={studio ? Presentation : BookOpen}>{studio ? 'Instructor studio' : 'My learning'}</Nav>}
+        <Nav route="/catalog" active={active} icon={LayoutGrid}>Course catalog</Nav>
+        {user && <Nav route="/profile" active={active} icon={SlidersHorizontal}>My profile</Nav>}
       </nav>
       {user && <div className="sidebar-account">
         <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
@@ -156,7 +159,7 @@ function App() {
             <div className="notice-wrap" ref={noticePanel}>
               <button aria-label={`Notifications, ${notices.unread} unread`} className="button icon-button" aria-expanded={open}
                 onClick={() => { setOpen(!open); if (!open) refreshNotices(); }}>
-                <span className="bell" aria-hidden="true" />{notices.unread > 0 && <span className="unread-dot" />}
+                <Bell size={19} aria-hidden="true" />{notices.unread > 0 && <span className="unread-dot" />}
               </button>
               {open && <section className="notice-panel panel" aria-label="Notifications">
                 <div className="notice-heading"><h2>Notifications</h2>{notices.unread > 0 && <button className="text-button" onClick={() => markRead()}>Mark all read</button>}</div>
@@ -177,10 +180,10 @@ function App() {
   </div>;
 }
 
-function Nav({ route, active, glyph, children }) {
+function Nav({ route, active, icon: Icon, children }) {
   const selected = active === route.slice(1);
   return <a href={`#${route}`} className={selected ? 'nav-link selected' : 'nav-link'} aria-current={selected ? 'page' : undefined}>
-    <span aria-hidden="true">{glyph}</span>{children}
+    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{children}
   </a>;
 }
 

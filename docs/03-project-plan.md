@@ -33,7 +33,7 @@ Availability and recovery targets are proposed for engineering lead review. [BRD
 | Release package | Declaration and slides | DevOps | 24 Dec, 17:00 BDT | Verified versions and results |
 | Freeze and handover | Feature freeze, release tag, live demo, cleanup proof, reflection | DevOps | 28–30 Dec, provisional | Confirmed slot and frozen build |
 
-W1 approval is unverified. The sample passed 7 Dec. Handbook dates conflict, so 24 Dec is the working submission deadline. [Checkpoint 1 evidence](https://redmine.bjitgroup.com/issues/659900) · [WBS](02-wbs.md#release-and-handover-milestone-references)
+W1 approval is unverified. The Databricks sample and the local Docker Hardened Images Compose smoke test passed on 7 Dec. Handbook dates conflict, so 24 Dec is the working submission deadline. [Checkpoint 1 evidence](https://redmine.bjitgroup.com/issues/659900) · [Local verification](02-wbs.md#w1-s2--learnhub-runs-locally-and-its-core-workflow-is-ready-to-demonstrate) · [WBS](02-wbs.md#release-and-handover-milestone-references)
 
 ## 4. Roles and RACI
 

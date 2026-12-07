@@ -8,17 +8,3 @@ dist/
 __pycache__/
 .pytest_cache/
 .venv/
-
-# Local container setup for Week 1
-Dockerfile
-Dockerfile.*
-*.Dockerfile
-.dockerignore
-compose.yml
-compose.yaml
-compose.*.yml
-compose.*.yaml
-docker-compose.yml
-docker-compose.yaml
-docker-compose.*.yml
-docker-compose.*.yaml

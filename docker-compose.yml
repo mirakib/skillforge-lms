@@ -1,0 +1,207 @@
+name: learnhub-dhi
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=32m"]
+  stop_grace_period: 20s
+  logging: *logs
+x-health: &health
+  interval: 10s
+  timeout: 8s
+  retries: 5
+  start_period: 25s
+x-api-health: &api-health
+  <<: *health
+  test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=7).close()"]
+x-postgres-dependency: &postgres-dependency
+  condition: service_completed_successfully
+
+services:
+  postgres:
+    image: dhi.io/postgres:17-debian13
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+    environment:
+      POSTGRES_USER: learnhub_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks: [postgres]
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, learnhub_admin, -d, postgres]
+
+  postgres-init:
+    image: dhi.io/postgres:17-debian13
+    depends_on:
+      postgres: { condition: service_healthy }
+    entrypoint: [psql]
+    command: [-X, -f, /bootstrap.sql]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+    environment:
+      PGHOST: postgres
+      PGUSER: learnhub_admin
+      PGDATABASE: postgres
+      PGCONNECT_TIMEOUT: "5"
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
+      COURSES_DB_PASSWORD: ${COURSES_DB_PASSWORD:?Set COURSES_DB_PASSWORD in .env}
+      ENROLLMENTS_DB_PASSWORD: ${ENROLLMENTS_DB_PASSWORD:?Set ENROLLMENTS_DB_PASSWORD in .env}
+    volumes:
+      - ./infra/postgres/bootstrap.sql:/bootstrap.sql:ro
+    networks: [postgres]
+
+  mongodb-init:
+    image: &mongo-image dhi.io/mongodb:8.0-debian13-dev
+    user: "999:999"
+    entrypoint: [/bin/sh, /bootstrap.sh]
+    init: true
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=32m"]
+    logging: *logs
+    environment:
+      HOME: /tmp
+      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:?Set MONGO_ADMIN_PASSWORD in .env}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?Set NOTIFICATIONS_DB_PASSWORD in .env}
+    volumes:
+      - mongo_data:/data/db
+      - ./infra/mongo/bootstrap.sh:/bootstrap.sh:ro
+      - ./infra/mongo/init.js:/bootstrap.js:ro
+
+  mongodb:
+    image: *mongo-image
+    user: "999:999"
+    entrypoint: [mongod]
+    command: [--bind_ip_all, --auth, --dbpath, /data/db]
+    depends_on:
+      mongodb-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=32m"]
+    logging: *logs
+    environment:
+      HOME: /tmp
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?Set NOTIFICATIONS_DB_PASSWORD in .env}
+    volumes:
+      - mongo_data:/data/db
+    networks: [mongo]
+    healthcheck:
+      <<: *health
+      test: [CMD, mongosh, --quiet, --norc, --eval, "const d = db.getSiblingDB('notifications_db'); d.auth('learnhub_notifications', process.env.NOTIFICATIONS_DB_PASSWORD); quit(d.runCommand({ ping: 1 }).ok === 1 ? 0 : 1)"]
+
+  rabbitmq:
+    image: dhi.io/rabbitmq:4.4-debian13
+    hostname: rabbitmq
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging: *logs
+    environment:
+      RABBITMQ_DEFAULT_USER: learnhub_events
+      RABBITMQ_DEFAULT_PASS: ${AMQP_PASSWORD:?Set AMQP_PASSWORD in .env}
+    volumes:
+      - rabbit_data:/var/lib/rabbitmq
+    networks: [broker]
+    healthcheck:
+      <<: *health
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+
+  users:
+    <<: *runtime
+    build: { context: ., dockerfile: services/users/Dockerfile }
+    depends_on:
+      postgres-init: *postgres-dependency
+    environment:
+      SERVICE_NAME: users
+      DB_USER: learnhub_users
+      DB_NAME: users_db
+      DB_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    networks: [web, postgres]
+    healthcheck: *api-health
+
+  courses:
+    <<: *runtime
+    build: { context: ., dockerfile: services/courses/Dockerfile }
+    depends_on:
+      postgres-init: *postgres-dependency
+    environment:
+      SERVICE_NAME: courses
+      DB_USER: learnhub_courses
+      DB_NAME: courses_db
+      DB_PASSWORD: ${COURSES_DB_PASSWORD:?Set COURSES_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    networks: [web, postgres]
+    healthcheck: *api-health
+
+  enrollments:
+    <<: *runtime
+    build: { context: ., dockerfile: services/enrollments/Dockerfile }
+    depends_on:
+      postgres-init: *postgres-dependency
+    environment:
+      SERVICE_NAME: enrollments
+      DB_USER: learnhub_enrollments
+      DB_NAME: enrollment_db
+      DB_PASSWORD: ${ENROLLMENTS_DB_PASSWORD:?Set ENROLLMENTS_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      AMQP_USER: learnhub_events
+      AMQP_PASSWORD: ${AMQP_PASSWORD:?Set AMQP_PASSWORD in .env}
+    networks: [web, postgres, broker]
+    healthcheck: *api-health
+
+  notifications:
+    <<: *runtime
+    build: { context: ., dockerfile: services/notifications/Dockerfile }
+    depends_on:
+      mongodb: { condition: service_healthy }
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      MONGO_USER: learnhub_notifications
+      MONGO_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?Set NOTIFICATIONS_DB_PASSWORD in .env}
+      AMQP_USER: learnhub_events
+      AMQP_PASSWORD: ${AMQP_PASSWORD:?Set AMQP_PASSWORD in .env}
+    networks: [web, mongo, broker]
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8000/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+  frontend:
+    <<: *runtime
+    build: { context: ., dockerfile: services/frontend/Dockerfile }
+    ports:
+      - "127.0.0.1:${LEARNHUB_PORT:-8080}:8080"
+    networks: [web]
+    healthcheck:
+      <<: *health
+      test: [CMD, /usr/local/bin/busybox, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/health/live"]
+
+networks:
+  web:
+  postgres: { internal: true }
+  mongo: { internal: true }
+  broker: { internal: true }
+
+volumes:
+  postgres_data:
+  mongo_data:
+  rabbit_data:
