@@ -7,3 +7,9 @@
 - **Proposed decision.** Build a local K3s DEV VM and one K3s AWS PROD node from versioned inputs. Provision AWS resources using Terraform and deploy common workloads with environment-specific settings and storage.
 - **Consequences.** DEV and PROD use the same orchestrator and can share deployment definitions. One PROD node remains a shared failure domain. Rollouts require measured capacity, and host failures depend on a rebuild and restore procedure.
 - **Traceability.** Handbook §4 items 1–4 and 6 · BR-06, BR-07 and BR-09. [Checkpoint 2 WBS](../02-wbs.md#week-2--build-reproducible-k3s-environments-for-local-dev-and-aws-prod)
+
+## DEV bootstrap for W2-S1-T2
+
+Use a dedicated systemd-based Linux VM on a private VM network with outbound HTTPS. The VM definition should include Bash and curl, then invoke `sudo bash infra/dev/bootstrap-k3s.sh` from the repository root in the guest. The bootstrap pins the K3s release and its installer and uses the built-in single-server SQLite datastore. [Bootstrap script](../../infra/dev/bootstrap-k3s.sh) · [Redmine #660773](https://redmine.bjitgroup.com/issues/660773)
+
+Keep the generated admin kubeconfig root-only and enable Kubernetes Secret encryption at rest. Disable the bundled Traefik and ServiceLB components so the host bootstrap leaves application ingress to the workload definitions. Capture the bootstrap output and the single `Ready` node for the ticket. Keep the kubeconfig and node token on the VM.
