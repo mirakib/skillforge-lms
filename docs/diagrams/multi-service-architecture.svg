@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 755" width="1240" height="755" role="img" aria-labelledby="title description">
+  <title id="title">FIG-01 · LearnHub multiservice architecture</title>
+  <desc id="description">Implemented local baseline · Docker Compose</desc>
+  <rect x="0" y="0" width="1240" height="755" rx="0" fill="#F4F7FB" stroke="#F4F7FB" stroke-width="1.5"/>
+  <text x="34" y="52" fill="#142842" font-family="Segoe UI, sans-serif" font-size="33" font-weight="700">FIG-01 · LearnHub multiservice architecture</text>
+  <text x="35" y="79" fill="#49617C" font-family="Segoe UI, sans-serif" font-size="16" font-weight="400">Checkpoint 1 local baseline · Docker Compose</text>
+  <rect x="424" y="104" width="375" height="529" rx="18" fill="#E8EFF8" stroke="#E8EFF8" stroke-width="1.5"/>
+  <text x="446" y="132" fill="#49617C" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700">APPLICATION SERVICES · HTTP :8000</text>
+  <polyline points="189,330 217,330" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="217,330 207,325.5 207,334.5" fill="#3A5777"/>
+  <polyline points="390,326 413,326 413,190 445,190" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="445,190 435,185.5 435,194.5" fill="#3A5777"/>
+  <polyline points="390,326 413,326 413,300 445,300" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="445,300 435,295.5 435,304.5" fill="#3A5777"/>
+  <polyline points="390,326 413,326 413,410 445,410" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="445,410 435,405.5 435,414.5" fill="#3A5777"/>
+  <polyline points="390,326 413,326 413,566 445,566" fill="none" stroke="#3A5777" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="445,566 435,561.5 435,570.5" fill="#3A5777"/>
+  <polyline points="778,190 894,190" fill="none" stroke="#216659" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="894,190 884,185.5 884,194.5" fill="#216659"/>
+  <polyline points="778,300 894,300" fill="none" stroke="#216659" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="894,300 884,295.5 884,304.5" fill="#216659"/>
+  <polyline points="778,410 894,410" fill="none" stroke="#216659" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="894,410 884,405.5 884,414.5" fill="#216659"/>
+  <polyline points="778,440 828,440 828,528 894,528" fill="none" stroke="#81520F" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="894,528 884,523.5 884,532.5" fill="#81520F"/>
+  <polyline points="894,554 858,554 858,552 778,552" fill="none" stroke="#81520F" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="778,552 788,556.5 788,547.5" fill="#81520F"/>
+  <polyline points="778,590 874,590 874,601 894,601" fill="none" stroke="#216659" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="894,601 884,596.5 884,605.5" fill="#216659"/>
+  <rect x="34" y="281" width="155" height="98" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="51" y="304" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">CLIENT</text>
+  <text x="51" y="331" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Browser</text>
+  <text x="51" y="353" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Student · instructor</text>
+  <rect x="217" y="277" width="173" height="108" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="234" y="300" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">LOCALHOST :8080</text>
+  <text x="234" y="327" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Nginx + React</text>
+  <text x="234" y="349" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Static UI and API proxy</text>
+  <text x="234" y="368" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Same-origin requests</text>
+  <rect x="445" y="146" width="333" height="90" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="462" y="169" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">/api/users</text>
+  <text x="462" y="196" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Users</text>
+  <text x="462" y="218" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Registration, sign-in, profiles</text>
+  <rect x="445" y="256" width="333" height="90" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="462" y="279" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">/api/courses</text>
+  <text x="462" y="306" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Courses</text>
+  <text x="462" y="328" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Catalog, publishing, lesson management</text>
+  <rect x="445" y="366" width="333" height="95" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="462" y="389" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">/api/enrollments</text>
+  <text x="462" y="416" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Enrollments</text>
+  <text x="462" y="438" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Enrollment, progress, rosters, outbox</text>
+  <rect x="445" y="520" width="333" height="95" rx="14" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="462" y="543" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">/api/notifications</text>
+  <text x="462" y="570" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Notifications</text>
+  <text x="462" y="592" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Consume events and expose in-app messages</text>
+  <rect x="894" y="147" width="310" height="312" rx="14" fill="#EAF6F3" stroke="#67A899" stroke-width="1.5"/>
+  <text x="911" y="174" fill="#216659" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">POSTGRESQL · PRIVATE</text>
+  <text x="911" y="200" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">users_db</text>
+  <text x="911" y="222" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Owner: learnhub_users</text>
+  <rect x="911" y="241" width="274" height="1" rx="0" fill="#67A899" stroke="#67A899" stroke-width="1.5"/>
+  <text x="911" y="306" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">courses_db</text>
+  <text x="911" y="328" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Owner: learnhub_courses</text>
+  <rect x="911" y="351" width="274" height="1" rx="0" fill="#67A899" stroke="#67A899" stroke-width="1.5"/>
+  <text x="911" y="416" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">enrollment_db</text>
+  <text x="911" y="438" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Owner: learnhub_enrollments</text>
+  <rect x="894" y="475" width="310" height="91" rx="14" fill="#FFF4E2" stroke="#CD9D51" stroke-width="1.5"/>
+  <text x="911" y="498" fill="#81520F" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">RABBITMQ · PRIVATE</text>
+  <text x="911" y="525" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">Notification queue</text>
+  <text x="911" y="547" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">learnhub.notifications.v1</text>
+  <rect x="894" y="576" width="310" height="92" rx="14" fill="#EAF6F3" stroke="#67A899" stroke-width="1.5"/>
+  <text x="911" y="599" fill="#216659" font-family="Segoe UI, sans-serif" font-size="12" font-weight="700">MONGODB · PRIVATE</text>
+  <text x="911" y="626" fill="#142842" font-family="Segoe UI, sans-serif" font-size="22" font-weight="700">notifications_db</text>
+  <text x="911" y="648" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="14" font-weight="400">Owner credential: learnhub_notifications</text>
+  <rect x="34" y="651" width="765" height="74" rx="9" fill="#FFFFFF" stroke="#B8CBE2" stroke-width="1.5"/>
+  <text x="51" y="677" fill="#2460A7" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700">INTERNAL HTTP · FROM ENROLLMENTS</text>
+  <text x="51" y="702" fill="#30465F" font-family="Segoe UI, sans-serif" font-size="15">Courses → published content and owner check · Users → learner profile</text>
+</svg>

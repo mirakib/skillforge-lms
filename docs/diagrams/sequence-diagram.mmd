@@ -1,0 +1,40 @@
+---
+title: FIG-02 Enrollment and asynchronous notification
+---
+sequenceDiagram
+    participant UI as React and Nginx
+    participant E as Enrollments API
+    participant C as Courses API
+    participant U as Users API
+    participant DB as enrollment_db
+    participant W as Outbox worker
+    participant Q as RabbitMQ
+    participant N as Notifications
+    participant M as MongoDB
+    UI->>E: POST /api/enrollments with student JWT and course_id
+    E->>DB: Check existing student and course enrollment
+    alt Enrollment exists
+        DB-->>E: Existing row
+        E-->>UI: 201 with existing enrollment
+    else New enrollment
+        DB-->>E: No existing row
+        E->>C: GET /internal/courses/{id}
+        C-->>E: Published course and lessons
+        E->>U: GET /api/users/me with bearer token
+        U-->>E: Learner profile
+        E->>DB: Commit enrollment and enrolled outbox event together
+        DB-->>E: Committed
+        E-->>UI: 201 with enrollment
+    end
+    Note over E,W: Final lesson completion also commits a completed event. The HTTP response does not wait for delivery.
+    W->>DB: Lock pending outbox event
+    W->>Q: Publish persistent event
+    par Confirm publication
+        Q-->>W: Confirm publication
+        W->>DB: Delete confirmed outbox row
+    and Deliver notification
+        Q-->>N: Deliver event
+        N->>M: Upsert by event UUID
+        M-->>N: Persisted or already present
+        N-->>Q: Acknowledge delivery
+    end
