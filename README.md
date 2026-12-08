@@ -31,5 +31,5 @@ When a student enrolls or completes a course, the Enrollments service saves the 
 
 **Docker Compose** runs the full stack locally and serves the frontend at `http://localhost:8080` by default. Each application image is built from a Docker Hardened Image (DHI) base, and the database and broker containers also use DHI. Optional demo data includes instructor and student accounts and eleven published courses.
 
-**K3s** manifests cover local DEV and the planned single-node AWS PROD deployment. Both sets define internal services, persistent storage, and resource limits sized for an initial test on a 4 GiB node. The frontend can be reached through a port-forward during local cluster testing.
+**Helm on K3s** uses one chart with separate values for local DEV and the planned single-node AWS PROD deployment. The chart defines internal Services, persistent storage, and resource limits sized for the 4 GiB node. Local testing reaches the frontend through a port-forward. [Deployment guide](docs/deployment.md)
 

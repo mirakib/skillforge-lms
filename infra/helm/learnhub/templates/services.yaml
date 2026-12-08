@@ -1,0 +1,37 @@
+{{- $services := list
+  (dict "name" "frontend" "component" "frontend" "portName" "http" "port" 8080 "headless" false)
+  (dict "name" "users" "component" "users" "portName" "http" "port" 8000 "headless" false)
+  (dict "name" "courses" "component" "courses" "portName" "http" "port" 8000 "headless" false)
+  (dict "name" "enrollments" "component" "enrollments" "portName" "http" "port" 8000 "headless" false)
+  (dict "name" "notifications" "component" "notifications" "portName" "http" "port" 8000 "headless" false)
+  (dict "name" "postgres" "component" "postgres" "portName" "postgres" "port" 5432 "headless" false)
+  (dict "name" "postgres-headless" "component" "postgres" "portName" "postgres" "port" 5432 "headless" true)
+  (dict "name" "mongodb" "component" "mongodb" "portName" "mongodb" "port" 27017 "headless" false)
+  (dict "name" "mongodb-headless" "component" "mongodb" "portName" "mongodb" "port" 27017 "headless" true)
+  (dict "name" "rabbitmq" "component" "rabbitmq" "portName" "amqp" "port" 5672 "headless" false)
+  (dict "name" "rabbitmq-headless" "component" "rabbitmq" "portName" "amqp" "port" 5672 "headless" true)
+-}}
+{{- range $service := $services }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service.name }}
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: {{ $service.component }}
+spec:
+  {{- if $service.headless }}
+  clusterIP: None
+  publishNotReadyAddresses: true
+  {{- else }}
+  type: ClusterIP
+  {{- end }}
+  selector:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: {{ $service.component }}
+  ports:
+    - name: {{ $service.portName }}
+      port: {{ $service.port }}
+      targetPort: {{ $service.portName }}
+{{- end }}

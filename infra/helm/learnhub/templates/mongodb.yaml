@@ -1,107 +1,3 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: learnhub-mongo-bootstrap
-data:
-  bootstrap.sh: |
-    #!/bin/sh
-    set -eu
-
-    data_dir=/data/db/mongo
-    mkdir -p "$data_dir"
-    marker="$data_dir/.learnhub-initialized"
-    if [ -f "$marker" ]; then
-        exit 0
-    fi
-
-    # The init container owns the volume and binds only to loopback.
-    mongod --auth --bind_ip 127.0.0.1 --dbpath "$data_dir" \
-        --wiredTigerCacheSizeGB "$MONGO_WIREDTIGER_CACHE_GB" &
-    mongo_pid=$!
-
-    stop_mongo() {
-        kill -TERM "$mongo_pid" 2>/dev/null || true
-        wait "$mongo_pid" 2>/dev/null || true
-    }
-
-    trap stop_mongo EXIT
-    trap 'exit 143' TERM
-    trap 'exit 130' INT
-
-    attempt=0
-    until mongosh 'mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000' --quiet --norc --eval 'db.adminCommand({ ping: 1 })' >/dev/null 2>&1; do
-        attempt=$((attempt + 1))
-        if [ "$attempt" -ge 30 ] || ! kill -0 "$mongo_pid" 2>/dev/null; then
-            echo 'MongoDB bootstrap server did not become ready.' >&2
-            exit 1
-        fi
-        sleep 1
-    done
-
-    mongosh 'mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000' --quiet --norc --file /bootstrap/init.js
-    kill -TERM "$mongo_pid"
-    wait "$mongo_pid"
-    trap - EXIT
-    touch "$marker"
-  init.js: |
-    const admin = db.getSiblingDB('admin');
-    const adminUser = 'learnhub_admin';
-    const adminPassword = process.env.MONGO_ADMIN_PASSWORD;
-
-    try {
-      admin.auth(adminUser, adminPassword);
-    } catch (error) {
-      if (error.code !== 18) throw error;
-      // MongoDB permits creating the first administrator from loopback.
-      admin.createUser({ user: adminUser, pwd: adminPassword, roles: ['root'] });
-      admin.auth(adminUser, adminPassword);
-    }
-
-    const notifications = db.getSiblingDB('notifications_db');
-    const notificationsUser = 'learnhub_notifications';
-    if (!notifications.getUser(notificationsUser)) {
-      notifications.createUser({
-        user: notificationsUser,
-        pwd: process.env.NOTIFICATIONS_DB_PASSWORD,
-        roles: [{ role: 'readWrite', db: notifications.getName() }],
-      });
-    }
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: mongodb
-  labels:
-    app.kubernetes.io/name: learnhub
-    app.kubernetes.io/component: mongodb
-spec:
-  type: ClusterIP
-  selector:
-    app.kubernetes.io/name: learnhub
-    app.kubernetes.io/component: mongodb
-  ports:
-    - name: mongodb
-      port: 27017
-      targetPort: mongodb
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: mongodb-headless
-  labels:
-    app.kubernetes.io/name: learnhub
-    app.kubernetes.io/component: mongodb
-spec:
-  clusterIP: None
-  publishNotReadyAddresses: true
-  selector:
-    app.kubernetes.io/name: learnhub
-    app.kubernetes.io/component: mongodb
-  ports:
-    - name: mongodb
-      port: 27017
-      targetPort: mongodb
----
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -121,6 +17,9 @@ spec:
       app.kubernetes.io/component: mongodb
   template:
     metadata:
+      annotations:
+        checksum/settings: {{ .Values.settings | toJson | sha256sum | quote }}
+        checksum/mongo-bootstrap: {{ list (.Files.Get "files/mongo-bootstrap.sh") (.Files.Get "files/mongo-init.js") | toJson | sha256sum | quote }}
       labels:
         app.kubernetes.io/name: learnhub
         app.kubernetes.io/component: mongodb
@@ -133,12 +32,17 @@ spec:
         fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
+      {{- with .Values.imagePullSecrets.infrastructure }}
       imagePullSecrets:
-        - name: dhi-pull
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 45
       initContainers:
         - name: bootstrap
-          image: dhi.io/mongodb:8.0-debian13-dev
+          image: {{ .Values.images.mongodb | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.resources.mongodb | nindent 12 }}
           command: ["/bin/sh", "/bootstrap/bootstrap.sh"]
           env:
             - name: HOME
@@ -151,12 +55,12 @@ spec:
             - name: NOTIFICATIONS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-notifications-db
+                  name: {{ .Values.existingSecrets.notifications | quote }}
                   key: password
             - name: MONGO_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-mongo-admin
+                  name: {{ .Values.existingSecrets.mongodb | quote }}
                   key: password
           securityContext:
             allowPrivilegeEscalation: false
@@ -173,7 +77,10 @@ spec:
               readOnly: true
       containers:
         - name: mongodb
-          image: dhi.io/mongodb:8.0-debian13-dev
+          image: {{ .Values.images.mongodb | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.resources.mongodb | nindent 12 }}
           command: ["mongod"]
           args:
             - --bind_ip_all
@@ -196,7 +103,7 @@ spec:
             - name: NOTIFICATIONS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-notifications-db
+                  name: {{ .Values.existingSecrets.notifications | quote }}
                   key: password
           securityContext:
             allowPrivilegeEscalation: false
@@ -247,7 +154,7 @@ spec:
         name: data
       spec:
         accessModes: [ReadWriteOnce]
-        storageClassName: local-path
+        storageClassName: {{ .Values.storage.className | quote }}
         resources:
           requests:
-            storage: 3Gi
+            storage: {{ .Values.storage.sizes.mongodb | quote }}

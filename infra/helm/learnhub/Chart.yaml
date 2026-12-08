@@ -1,0 +1,5 @@
+apiVersion: v2
+name: learnhub
+description: LearnHub application, service databases, and message broker for K3s
+type: application
+version: 0.1.0

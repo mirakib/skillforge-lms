@@ -1,6 +1,6 @@
-# LearnHub deployment on WSL K3s
+# LearnHub Helm deployment on K3s
 
-Run the commands from the repository root in **WSL Bash**. For the existing cluster, start at [Deploy and verify](#5-deploy-and-verify). For a fresh cluster, start at [Prerequisites](#4-prerequisites).
+Run the commands from the repository root in **WSL Bash**. Start at [Prerequisites](#4-prerequisites) for a fresh cluster. Use [Adopt an existing DEV deployment](#adopt-an-existing-dev-deployment) for a namespace previously deployed with the raw manifests.
 
 ## 1. Cluster overview
 
@@ -14,7 +14,9 @@ The cluster details below were verified on 8 December 2026.
 | Container runtime | containerd `2.3.7-k3s1` |
 | Admin kubeconfig | `/etc/rancher/k3s/k3s.yaml`, used by `sudo k3s kubectl` |
 | Application namespace | `learnhub-dev` |
-| DEV manifests | [`infra/k8s/dev`](../infra/k8s/dev/kustomization.yaml) |
+| Helm chart | [`infra/helm/learnhub`](../infra/helm/learnhub/Chart.yaml) |
+| DEV release and values | `learnhub` · [`values-dev.yaml`](../infra/helm/learnhub/values-dev.yaml) |
+| PROD namespace and values | `learnhub-prod` · [`values-prod.yaml`](../infra/helm/learnhub/values-prod.yaml) |
 | Storage | `local-path` via `rancher.io/local-path`, with `WaitForFirstConsumer` |
 | Frontend access | [http://127.0.0.1:18080](http://127.0.0.1:18080) through a port-forward to Service `frontend:8080` |
 
@@ -74,11 +76,11 @@ All eight workloads use one replica. Kubernetes uses the local image cache in DE
 
 ## 3. Kubernetes object inventory
 
-The replica counts describe the desired state after applying the DEV manifests.
+The replica counts describe the desired state of the DEV Helm release. Provision the namespace, Secrets, and PROD storage class separately from the release.
 
 ### Namespace and workloads
 
-CPU and memory limits below apply to the main container. The eight long-running workloads have a combined memory limit of 2336 MiB. The [resource budget](../infra/k8s/dev/resource-budget.patch.yaml) also sets requests and init-container limits.
+CPU and memory limits below apply to the main container. The eight long-running workloads have a combined memory limit of 2336 MiB. The [resource budget](../infra/helm/learnhub/values.yaml) also sets requests and init-container limits.
 
 | No. | Kind | Name | Replicas or runs | Port | CPU / memory limit | Purpose |
 | ---: | --- | --- | --- | ---: | --- | --- |
@@ -127,7 +129,7 @@ All three claims use `local-path` and `ReadWriteOnce`. The StatefulSets retain t
 
 | No. | ConfigMap | Purpose |
 | ---: | --- | --- |
-| 25 | `learnhub-settings-<hash>` | Kustomize-generated application settings from `app.env` |
+| 25 | `learnhub-settings` | ConfigMap rendered from the chart's non-secret `settings` values |
 | 26 | `learnhub-nginx` | Nginx configuration and service DNS routing |
 | 27 | `learnhub-postgres-access` | PostgreSQL client authentication rules |
 | 28 | `learnhub-postgres-bootstrap` | SQL for creating databases and roles |
@@ -181,79 +183,90 @@ Provision these Secrets in `learnhub-dev`. The table shows names and keys for ma
 
 ## 4. Prerequisites
 
-Complete this section for a fresh setup. On the existing WSL cluster, the image cache, namespace, and Secrets have already been provisioned.
+### 4.1. Select the DEV release
 
-### 4.1. Build and import the local images
+Install [Helm 4](https://helm.sh/docs/intro/install/) in WSL so that `sudo helm` can use the K3s admin kubeconfig. The chart was validated with Helm 4.3.1. Define these shell variables in each terminal where you use them.
 
-[DEV `images.env`](../infra/k8s/dev/images.env) holds the eight image references. Change an image name or tag in that file. [`app.env`](../infra/k8s/dev/app.env) holds the non-secret application settings.
+#### Set the chart path, namespace, release name, and DEV values
 
-If any image is missing from Docker, configure the local `.env` from [`.env.example`](../.env.example) before using Compose to build or pull it.
+```sh
+chart=infra/helm/learnhub
+values="$chart/values-dev.yaml"
+namespace=learnhub-dev
+release=learnhub
+```
 
-#### Sign in to the Docker Hardened Images registry
+The chart's `values.yaml` contains shared resources, storage sizes, and runtime settings. Use the environment values file for image references, registry settings, and environment-specific overrides.
+
+### 4.2. Build or import images for local DEV
+
+DEV uses locally imported DHI-based images with `imagePullPolicy: Never`. Skip building or importing images that already match the references in the K3s containerd cache. The application image references in the DEV values match the Compose project names.
+
+For a fresh Compose build, create the Git-ignored `.env` from [`.env.example`](../.env.example) and supply the required credentials before running Compose.
+
+#### Authenticate Docker to the DHI registry for missing bases and infrastructure images
 
 ```sh
 docker login dhi.io
 ```
 
-#### Build the five LearnHub application images
+#### Build the five application images in Docker
 
 ```sh
 docker compose build
 ```
 
-#### Pull PostgreSQL, MongoDB, and RabbitMQ into Docker
+#### Pull the PostgreSQL, MongoDB, and RabbitMQ images into Docker
 
 ```sh
 docker compose pull postgres mongodb rabbitmq
 ```
 
-Keep the same Bash terminal open for the next three commands so the image list remains available.
-
-#### Read the exact image references from images.env
+#### Read the exact image references from the rendered chart
 
 ```bash
-mapfile -t images < <(sed -n 's/^[A-Z_][A-Z_0-9]*=//p' infra/k8s/dev/images.env)
+rendered=$(helm template "$release" "$chart" -n "$namespace" -f "$values") &&
+  mapfile -t images < <(awk '$1 == "image:" {gsub(/"/, "", $2); print $2}' <<< "$rendered" | sort -u)
 ```
 
-#### Verify every image is available in Docker
+#### Confirm the images are available in Docker
 
 ```bash
 docker image inspect "${images[@]}" >/dev/null
 ```
 
-#### Copy the images from Docker into K3s containerd
+#### Import the image set into K3s containerd
 
 ```bash
 (set -o pipefail; docker save "${images[@]}" | sudo k3s ctr images import --platform linux/amd64 -)
 ```
 
-#### List the images available to K3s
+#### Check the K3s image cache
 
 ```sh
 sudo k3s ctr images list -q
 ```
 
-An `ErrImageNeverPull` status means K3s could not find the image reference used by the workload. Check the rendered reference and reimport the matching image.
+If a pod shows `ErrImageNeverPull`, import the exact reference used by the rendered pod. For a rebuilt application image under the same tag, import it again and restart its Deployment. For a new reference, edit the environment values file and upgrade the Helm release.
 
-#### Restart a Deployment after reimporting a rebuilt image with the same tag
-
-```sh
-sudo k3s kubectl -n learnhub-dev rollout restart deployment/frontend
-```
-
-Replace `frontend` with the Deployment you rebuilt. For a new tag, update `images.env` and apply the manifests.
-
-### 4.2. Set up the namespace and Secrets
-
-#### Create the LearnHub DEV namespace
+#### Restart only the frontend after reimporting its image under the same tag
 
 ```sh
-sudo k3s kubectl apply -f infra/k8s/dev/namespace.yaml
+sudo k3s kubectl -n "$namespace" rollout restart deployment/frontend
 ```
 
-Use the inventory's Secret mapping if you provision credentials yourself. If your values are in a trusted, Bash-compatible `.env`, run the next block to create any missing Secrets. Use distinct passwords and a JWT signing key of at least 32 bytes.
+### 4.3. Create the namespace and application Secrets
 
-#### Create missing Kubernetes Secrets from .env
+#### Create the namespace if it does not already exist
+
+```sh
+sudo k3s kubectl create namespace "$namespace" --dry-run=client -o yaml |
+  sudo k3s kubectl apply -f -
+```
+
+Use the Secret mapping above to provision credentials. For a fresh install using a trusted Bash-compatible `.env`, this block creates missing Secrets and skips existing ones. Use distinct passwords and a JWT signing key of at least 32 bytes. Set `DEMO_PASSWORD` to seed demo accounts in DEV.
+
+#### Provision missing application Secrets from .env
 
 ```bash
 (
@@ -262,10 +275,10 @@ Use the inventory's Secret mapping if you provision credentials yourself. If you
 
   create_secret() {
     local name=$1 key=$2 value=$3 existing
-    existing=$(sudo k3s kubectl -n learnhub-dev get secret "$name" --ignore-not-found -o name)
+    existing=$(sudo k3s kubectl -n "$namespace" get secret "$name" --ignore-not-found -o name)
     if [[ -z $existing ]]; then
       printf '%s' "$value" |
-        sudo k3s kubectl -n learnhub-dev create secret generic "$name" --from-file="$key=/dev/stdin"
+        sudo k3s kubectl -n "$namespace" create secret generic "$name" --from-file="$key=/dev/stdin"
     fi
   }
 
@@ -286,72 +299,74 @@ Use the inventory's Secret mapping if you provision credentials yourself. If you
 #### Confirm the required Secret names exist
 
 ```sh
-sudo k3s kubectl -n learnhub-dev get secrets -o name
+sudo k3s kubectl -n "$namespace" get secrets -o name
 ```
 
 ## 5. Deploy and verify
 
-### 5.1. Apply the manifests
+### 5.1. Validate and install or upgrade the Helm release
 
-#### Render the DEV manifests with the image references and application settings
-
-```sh
-sudo k3s kubectl kustomize infra/k8s/dev
-```
-
-#### Validate the manifests against the API server
+#### Lint the chart with DEV values
 
 ```sh
-sudo k3s kubectl apply --dry-run=server -k infra/k8s/dev
+helm lint "$chart" -f "$values"
 ```
 
-#### Deploy or update LearnHub in learnhub-dev
+#### Render the DEV resources locally
 
 ```sh
-sudo k3s kubectl apply -k infra/k8s/dev
+helm template "$release" "$chart" -n "$namespace" -f "$values"
 ```
 
-### 5.2. Verify workload and storage readiness
-
-#### Wait for PostgreSQL database and role initialization
+#### Run a server-side dry run of the Helm release
 
 ```sh
-sudo k3s kubectl -n learnhub-dev wait --for=condition=complete job/postgres-bootstrap-v1 --timeout=10m
+sudo helm upgrade --install "$release" "$chart" \
+  --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace" \
+  -f "$values" --dry-run=server
 ```
 
-#### Wait for the eight application and infrastructure pods
+#### Install or upgrade LearnHub and wait for the bootstrap Job
 
 ```sh
-sudo k3s kubectl -n learnhub-dev wait --for=condition=Ready pod \
-  -l 'app.kubernetes.io/component in (frontend,users,courses,enrollments,notifications,postgres,mongodb,rabbitmq)' \
-  --timeout=5m
+sudo helm upgrade --install "$release" "$chart" \
+  --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace" \
+  -f "$values" --wait --wait-for-jobs --timeout 10m
 ```
 
-#### Check replica counts, Service ports, and PVC status
+### 5.2. Check the release and all eight workloads
+
+#### Check release status
 
 ```sh
-sudo k3s kubectl -n learnhub-dev get deployment,statefulset,job,pod,svc,pvc
+sudo helm status "$release" --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace"
 ```
 
-Expect all eight workloads to have one ready replica, the Job to show `Complete`, and all three PVCs to show `Bound`.
+#### Review workload readiness, bootstrap completion, and bound storage
 
-### 5.3. Open the frontend and verify routing
+```sh
+sudo k3s kubectl -n "$namespace" get deployment,statefulset,job,pod,svc,pvc
+```
+
+Expect five Deployments and three StatefulSets with one ready replica each, the bootstrap Job to show `Complete` on a fresh install, and all three PVCs to be `Bound`.
+
+### 5.3. Open LearnHub and verify routing
 
 #### Forward localhost port 18080 to the frontend Service
 
 ```sh
-sudo k3s kubectl -n learnhub-dev port-forward --address 127.0.0.1 svc/frontend 18080:8080
+sudo k3s kubectl -n "$namespace" port-forward --address 127.0.0.1 svc/frontend 18080:8080
 ```
 
-Leave the port-forward running in the first terminal. Open [http://127.0.0.1:18080](http://127.0.0.1:18080) or run the next commands from a second terminal.
+Open [http://127.0.0.1:18080](http://127.0.0.1:18080) or run these checks from another terminal while port-forwarding is active.
 
-#### Check the frontend liveness endpoint
+#### Check frontend liveness
 
 ```sh
 curl --fail --silent --show-error http://127.0.0.1:18080/health/live
 ```
 
-#### Check that the frontend proxies requests to the Courses API
+#### Check routing from Nginx to the Courses API
 
 ```sh
 curl --fail --silent --show-error http://127.0.0.1:18080/api/courses/catalog
@@ -359,9 +374,9 @@ curl --fail --silent --show-error http://127.0.0.1:18080/api/courses/catalog
 
 ### 5.4. Test the end-to-end workflow
 
-The demo password must match the value used by the DEV demo Secret when the database was seeded. The [smoke test](../tests/smoke.py) reads it from `DEMO_PASSWORD` in the shell environment or from `.env`. It creates test users, a course, and enrollment records in DEV.
+Use the demo password supplied when the DEV database was seeded. The test reads `DEMO_PASSWORD` from the shell environment or `.env`. It creates test accounts, a course, and enrollment records in DEV.
 
-#### Run the optional instructor-to-student smoke test
+#### Run the instructor-to-student smoke test
 
 ```sh
 LEARNHUB_URL=http://127.0.0.1:18080 python3 tests/smoke.py
@@ -374,72 +389,98 @@ LEARNHUB_URL=http://127.0.0.1:18080 python3 tests/smoke.py
 
 ## 6. Stop and restart
 
-### 6.1. Close the browser access tunnel
+### 6.1. Close the frontend port-forward
 
 Press `Ctrl+C` in the terminal running the port-forward.
 
-### 6.2. Stop the application workloads
+### 6.2. Uninstall the application release
 
-Remove the Deployments first, then the StatefulSets. This stops LearnHub and preserves the K3s node, namespace, bootstrap Job, Secrets, and persistent data for the next run.
+Helm removes the release-managed workloads and configuration. The StatefulSets retain their PVCs. The namespace, existing Secrets, and storage class are provisioned separately.
 
-#### Remove the frontend and four API Deployments
-
-```sh
-sudo k3s kubectl -n learnhub-dev delete deployment frontend users courses enrollments notifications --ignore-not-found
-```
-
-#### Remove the database and broker StatefulSets while retaining their PVCs
+#### Stop LearnHub by uninstalling the Helm release
 
 ```sh
-sudo k3s kubectl -n learnhub-dev delete statefulset postgres mongodb rabbitmq --ignore-not-found
+sudo helm uninstall "$release" --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace" --wait
 ```
 
-### 6.3. Verify shutdown and retained resources
-
-#### Verify the LearnHub workload controllers and running pods are gone
+#### Verify that workloads are gone and the PVCs are bound
 
 ```sh
-sudo k3s kubectl -n learnhub-dev get deployment,statefulset,pod
+sudo k3s kubectl -n "$namespace" get deployment,statefulset,pod,pvc
 ```
 
-#### Verify the bootstrap Job and bound PVCs are still present
+#### Confirm the Secrets are still present
 
 ```sh
-sudo k3s kubectl -n learnhub-dev get job,pvc
+sudo k3s kubectl -n "$namespace" get secrets -o name
 ```
 
-#### Verify the Secrets needed for the next start are still present
+### 6.3. Reinstall the release
+
+Run the [install command](#install-or-upgrade-learnhub-and-wait-for-the-bootstrap-job) again and repeat the frontend checks. The StatefulSets reuse their existing volumes. A fresh release with bootstrap enabled runs the idempotent PostgreSQL initialization Job again.
+
+## Adopt an existing DEV deployment
+
+For the namespace previously installed with raw manifests, check that its PostgreSQL bootstrap Job completed and that the PVCs are bound. Back up any data you need to keep. The chart uses the same StatefulSet and claim names. Adopting the release puts the matching Kubernetes objects under Helm ownership, so future upgrades and uninstalls manage those objects.
+
+### Check the previous bootstrap and persistent volume claims
 
 ```sh
-sudo k3s kubectl -n learnhub-dev get secrets -o name
+sudo k3s kubectl -n "$namespace" get job/postgres-bootstrap-v1,pvc
 ```
 
-Expect zero running LearnHub pods, three bound PVCs, and the Secrets from the inventory. Completed bootstrap Pods can still appear in the listing.
+For this migration, use a separate values override with `bootstrap.enabled: false` because the existing database is already initialized. Pass the override on every upgrade of this release. An initialized database and the existing application Secrets are prerequisites for this path. Use Helm's client-side apply for adoption to handle fields previously managed by `kubectl apply`.
 
-### 6.4. Restart from the manifests
-
-#### Recreate the eight workloads with their existing configuration and PVCs
+### Set up a local values override for the existing database
 
 ```sh
-sudo k3s kubectl apply -k infra/k8s/dev
+mkdir -p .local
+cat > .local/learnhub-existing-data.yaml <<'YAML'
+bootstrap:
+  enabled: false
+YAML
 ```
 
-Repeat the [readiness checks](#52-verify-workload-and-storage-readiness) and [port-forward steps](#53-open-the-frontend-and-verify-routing). The completed bootstrap Job remains available. If you change `POSTGRES_IMAGE`, review compatibility with the existing volume and recreate the bootstrap Job because its pod template is immutable.
+### Preview the adoption of existing resources
 
-## Other deployment modes
+```sh
+sudo helm upgrade --install "$release" "$chart" \
+  --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace" \
+  -f "$values" -f .local/learnhub-existing-data.yaml \
+  --take-ownership --server-side=false --dry-run=server
+```
 
-### Docker Compose baseline
+### Adopt the existing DEV resources after reviewing the preview
 
-Configure `.env` and [sign in to the Docker Hardened Images registry](#sign-in-to-the-docker-hardened-images-registry) before starting the Compose project.
+```sh
+sudo helm upgrade --install "$release" "$chart" \
+  --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace "$namespace" \
+  -f "$values" -f .local/learnhub-existing-data.yaml \
+  --take-ownership --server-side=false --wait --timeout 10m
+```
 
-#### Start the Compose stack and wait for its services to be ready
+After adoption, use the usual `helm upgrade --install` command with both values files. Verify the existing PVCs and run the smoke test. When deliberately changing the bootstrap image or SQL on a release that manages the Job, increment `bootstrap.revision` because Kubernetes treats a Job's pod template as immutable. Check PostgreSQL compatibility before changing the image for an existing volume.
+
+## PROD deployment
+
+Use [PROD values](../infra/helm/learnhub/values-prod.yaml) with `learnhub-prod`. Set the tested application image digests. Create the namespace, the application Secrets listed above, and the `learnhub-app-pull` and `dhi-pull` registry Secrets of type `kubernetes.io/dockerconfigjson`. Confirm the `local-path` provisioner uses the approved EBS-backed data path before applying the [retaining storage class](../infra/helm/learnhub-local-retain.yaml).
+
+### Provision the PROD storage class before the first install
+
+```sh
+sudo k3s kubectl apply -f infra/helm/learnhub-local-retain.yaml
+```
+
+Use the DEV validation and install commands with `namespace=learnhub-prod` and `values="$chart/values-prod.yaml"`.
+
+## Docker Compose baseline
+
+For the Compose baseline, configure `.env` and [authenticate Docker to the DHI registry](#authenticate-docker-to-the-dhi-registry-for-missing-bases-and-infrastructure-images).
+
+### Run the Compose stack and wait for health checks
 
 ```sh
 docker compose up --build -d --wait
 ```
 
 The Compose frontend is available at [http://localhost:8080](http://localhost:8080) by default.
-
-### PROD manifests
-
-The [PROD configuration](../infra/k8s/prod/kustomization.yaml) uses separate registry image settings and a retaining storage class. Set the DEV-tested image digests and confirm the provisioner data path is on approved EBS storage before provisioning persistent volumes.

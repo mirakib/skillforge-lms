@@ -1,39 +1,16 @@
+{{- if .Values.bootstrap.enabled }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: learnhub-postgres-bootstrap
 data:
-  bootstrap.sql: |
-    \set ON_ERROR_STOP on
-    \getenv users_password USERS_DB_PASSWORD
-    \getenv courses_password COURSES_DB_PASSWORD
-    \getenv enrollments_password ENROLLMENTS_DB_PASSWORD
-
-    SELECT format('CREATE ROLE %I LOGIN', name)
-    FROM (VALUES ('learnhub_users'), ('learnhub_courses'), ('learnhub_enrollments')) AS roles(name)
-    WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = name)
-    \gexec
-
-    ALTER ROLE learnhub_users PASSWORD :'users_password';
-    ALTER ROLE learnhub_courses PASSWORD :'courses_password';
-    ALTER ROLE learnhub_enrollments PASSWORD :'enrollments_password';
-
-    SELECT format('CREATE DATABASE %I OWNER %I', name, owner)
-    FROM (VALUES ('users_db', 'learnhub_users'), ('courses_db', 'learnhub_courses'),
-                 ('enrollment_db', 'learnhub_enrollments')) AS databases(name, owner)
-    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = name)
-    \gexec
-
-    REVOKE ALL ON DATABASE users_db FROM PUBLIC;
-    REVOKE ALL ON DATABASE courses_db FROM PUBLIC;
-    REVOKE ALL ON DATABASE enrollment_db FROM PUBLIC;
-    REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
-    REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;
+  bootstrap.sql: |-
+    {{- .Files.Get "files/bootstrap.sql" | nindent 4 }}
 ---
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: postgres-bootstrap-v1
+  name: postgres-bootstrap-v{{ .Values.bootstrap.revision }}
   labels:
     app.kubernetes.io/name: learnhub
     app.kubernetes.io/component: postgres-bootstrap
@@ -51,14 +28,24 @@ spec:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
+      {{- with .Values.imagePullSecrets.infrastructure }}
       imagePullSecrets:
-        - name: dhi-pull
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       restartPolicy: Never
       containers:
         - name: bootstrap
-          image: dhi.io/postgres:17-debian13
-          command: ["psql"]
-          args: ["-X", "-f", "/bootstrap/bootstrap.sql"]
+          image: {{ .Values.images.postgres | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |-
+              until pg_isready -q -t 3; do
+                sleep 2
+              done
+              exec psql -X -f /bootstrap/bootstrap.sql
+          resources:
+            {{- toYaml .Values.resources.postgresBootstrap | nindent 12 }}
           env:
             - name: PGHOST
               valueFrom:
@@ -74,22 +61,22 @@ spec:
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-postgres-admin
+                  name: {{ .Values.existingSecrets.postgres | quote }}
                   key: password
             - name: USERS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-users-db
+                  name: {{ .Values.existingSecrets.users | quote }}
                   key: password
             - name: COURSES_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-courses-db
+                  name: {{ .Values.existingSecrets.courses | quote }}
                   key: password
             - name: ENROLLMENTS_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: learnhub-enrollments-db
+                  name: {{ .Values.existingSecrets.enrollments | quote }}
                   key: password
           securityContext:
             allowPrivilegeEscalation: false
@@ -104,3 +91,4 @@ spec:
         - name: bootstrap
           configMap:
             name: learnhub-postgres-bootstrap
+{{- end }}

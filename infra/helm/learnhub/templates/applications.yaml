@@ -1,0 +1,189 @@
+{{- $applications := list
+  (dict "name" "frontend" "port" 8080)
+  (dict "name" "users" "port" 8000 "database" "users_db" "databaseUser" "learnhub_users")
+  (dict "name" "courses" "port" 8000 "database" "courses_db" "databaseUser" "learnhub_courses")
+  (dict "name" "enrollments" "port" 8000 "database" "enrollment_db" "databaseUser" "learnhub_enrollments")
+  (dict "name" "notifications" "port" 8000)
+-}}
+{{- range $app := $applications }}
+{{- $name := $app.name }}
+{{- $frontend := eq $name "frontend" }}
+{{- $image := required (printf "images.%s must name an application image" $name) (index $.Values.images $name) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  replicas: {{ index $.Values.replicas $name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: learnhub
+        app.kubernetes.io/component: {{ $name }}
+      annotations:
+        {{- if $frontend }}
+        checksum/nginx: {{ include "learnhub.nginxConfig" $ | sha256sum | quote }}
+        {{- else }}
+        checksum/settings: {{ $.Values.settings | toJson | sha256sum | quote }}
+        {{- if $app.database }}
+        checksum/database-wait: {{ $.Files.Get "files/wait-for-postgres.py" | sha256sum | quote }}
+        {{- end }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $.Values.imagePullSecrets.application }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 20
+      {{- if $app.database }}
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          command: ["python", "/bootstrap/wait-for-postgres.py"]
+          env:
+            {{- include "learnhub.databaseEnv" (dict "app" $app "secret" (index $.Values.existingSecrets $name)) | nindent 12 }}
+          resources:
+            {{- toYaml $.Values.initResources.databaseWait | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: postgres-wait
+              mountPath: /bootstrap
+              readOnly: true
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port }}
+          resources:
+            {{- toYaml (index $.Values.resources $name) | nindent 12 }}
+          {{- if not $frontend }}
+          env:
+            {{- if $app.database }}
+            {{- include "learnhub.databaseEnv" (dict "app" $app "secret" (index $.Values.existingSecrets $name)) | nindent 12 }}
+            - name: SERVICE_NAME
+              value: {{ $name | quote }}
+            {{- end }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.existingSecrets.auth | quote }}
+                  key: jwt-secret
+            {{- if and $.Values.demo.enabled (or (eq $name "users") (eq $name "courses")) }}
+            - name: DEMO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.existingSecrets.demo | quote }}
+                  key: password
+                  optional: true
+            {{- end }}
+            {{- if eq $name "enrollments" }}
+            - name: USER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: learnhub-settings
+                  key: USER_URL
+            - name: COURSE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: learnhub-settings
+                  key: COURSE_URL
+            {{- end }}
+            {{- if eq $name "notifications" }}
+            - name: MONGO_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: learnhub-settings
+                  key: MONGO_HOST
+            - name: MONGO_USER
+              value: learnhub_notifications
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.existingSecrets.notifications | quote }}
+                  key: password
+            {{- end }}
+            {{- if or (eq $name "enrollments") (eq $name "notifications") }}
+            {{- include "learnhub.brokerEnv" $ | nindent 12 }}
+            {{- end }}
+            {{- if eq $name "notifications" }}
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size=112"
+            {{- end }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: {{ ternary 12 36 $frontend }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          readinessProbe:
+            httpGet:
+              path: {{ ternary "/health/live" "/health/ready" $frontend }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: {{ ternary 3 10 $frontend }}
+            failureThreshold: 2
+          volumeMounts:
+            {{- if $frontend }}
+            - name: nginx-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+        {{- if $frontend }}
+        - name: nginx-config
+          configMap:
+            name: learnhub-nginx
+        {{- end }}
+        {{- if $app.database }}
+        - name: postgres-wait
+          configMap:
+            name: learnhub-postgres-wait
+        {{- end }}
+{{- end }}

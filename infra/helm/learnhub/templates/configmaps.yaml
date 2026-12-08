@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-settings
+data:
+  {{- toYaml .Values.settings | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-nginx
+data:
+  nginx.conf: |-
+    {{- include "learnhub.nginxConfig" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-postgres-access
+data:
+  pg_hba.conf: |-
+    {{- .Files.Get "files/pg_hba.conf" | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-postgres-wait
+data:
+  wait-for-postgres.py: |-
+    {{- .Files.Get "files/wait-for-postgres.py" | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-mongo-bootstrap
+data:
+  bootstrap.sh: |-
+    {{- .Files.Get "files/mongo-bootstrap.sh" | nindent 4 }}
+  init.js: |-
+    {{- .Files.Get "files/mongo-init.js" | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-rabbitmq
+data:
+  90-learnhub.conf: |-
+    {{- .Files.Get "files/rabbitmq.conf" | nindent 4 }}

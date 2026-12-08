@@ -369,12 +369,24 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 - **Evidence.** Pod and PVC status plus smoke output
 
 On 8 December 2026, the local WSL K3s DEV deployment used eight images imported
-from Docker with the references in [images.env](../infra/k8s/dev/images.env).
+from Docker through the original Kustomize configuration. The current image
+references are configured in the [Helm values](../infra/helm/learnhub/values-dev.yaml).
 All eight workloads reported ready, the PostgreSQL bootstrap Job completed,
 and all three PVCs were bound. The forwarded frontend and catalog returned HTTP
 200, and `tests/smoke.py` passed the instructor-to-student workflow, including
 enrollment, course completion, and notification delivery. The
 [deployment guide](deployment.md) records the image import and verification steps.
+
+Helm 4.3.1 lint and render checks passed for the DEV and PROD values. The local
+DEV API accepted a server-side dry run of the chart and a dry run of the
+in-place Helm adoption command. These checks used the [shared Helm chart](../infra/helm/learnhub/Chart.yaml).
+
+The live DEV stack was adopted into Helm release `learnhub` at revision 2
+using client-side apply. All eight workloads reached one ready replica, and
+the three existing PVCs retained their original volume identities. The
+frontend and catalog returned HTTP 200, and the instructor-to-student smoke
+test passed through the port-forward, including enrollment, completion, and
+notification delivery.
 
 #### W2-S1-T5 · Recreate DEV from source and record the environment setup steps
 

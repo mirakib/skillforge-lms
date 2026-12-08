@@ -1,0 +1,89 @@
+# Supply values-dev.yaml or values-prod.yaml for the intended environment.
+clusterDomain: cluster.local
+imagePullPolicy: IfNotPresent
+imagePullSecrets:
+  application: []
+  infrastructure: []
+images:
+  frontend: ""
+  users: ""
+  courses: ""
+  enrollments: ""
+  notifications: ""
+  postgres: dhi.io/postgres:17-debian13
+  mongodb: dhi.io/mongodb:8.0-debian13-dev
+  rabbitmq: dhi.io/rabbitmq:4.4-debian13
+
+# The data services each have one replica and retain their existing claims.
+replicas:
+  frontend: 1
+  users: 1
+  courses: 1
+  enrollments: 1
+  notifications: 1
+storage:
+  className: local-path
+  sizes:
+    postgres: 5Gi
+    mongodb: 3Gi
+    rabbitmq: 2Gi
+resources:
+  frontend:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 75m, memory: 64Mi}
+  users:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 150m, memory: 160Mi}
+  courses:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 150m, memory: 160Mi}
+  enrollments:
+    requests: {cpu: 75m, memory: 128Mi}
+    limits: {cpu: 200m, memory: 224Mi}
+  notifications:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 175m, memory: 192Mi}
+  postgres:
+    requests: {cpu: 150m, memory: 256Mi}
+    limits: {cpu: 300m, memory: 448Mi}
+  mongodb:
+    requests: {cpu: 150m, memory: 384Mi}
+    limits: {cpu: 350m, memory: 640Mi}
+  rabbitmq:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 250m, memory: 448Mi}
+  postgresBootstrap:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+initResources:
+  databaseWait:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 100m, memory: 96Mi}
+  volumePermissions:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {cpu: 50m, memory: 32Mi}
+
+settings:
+  DB_HOST: postgres
+  AMQP_HOST: rabbitmq
+  AMQP_USER: learnhub_events
+  MONGO_HOST: mongodb
+  MONGO_WIREDTIGER_CACHE_GB: "0.256"
+  USER_URL: http://users:8000
+  COURSE_URL: http://courses:8000
+existingSecrets:
+  auth: learnhub-auth
+  users: learnhub-users-db
+  courses: learnhub-courses-db
+  enrollments: learnhub-enrollments-db
+  postgres: learnhub-postgres-admin
+  mongodb: learnhub-mongo-admin
+  notifications: learnhub-notifications-db
+  rabbitmq: learnhub-broker
+  demo: learnhub-demo
+demo:
+  enabled: false
+bootstrap:
+  enabled: true
+  # Increment when deliberately changing the Job template or bootstrap SQL.
+  revision: 1
