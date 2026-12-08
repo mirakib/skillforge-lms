@@ -368,6 +368,14 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
   - The instructor-to-student smoke workflow passes in DEV
 - **Evidence.** Pod and PVC status plus smoke output
 
+On 8 December 2026, the local WSL K3s DEV deployment used eight images imported
+from Docker with the references in [images.env](../infra/k8s/dev/images.env).
+All eight workloads reported ready, the PostgreSQL bootstrap Job completed,
+and all three PVCs were bound. The forwarded frontend and catalog returned HTTP
+200, and `tests/smoke.py` passed the instructor-to-student workflow, including
+enrollment, course completion, and notification delivery. The
+[deployment guide](deployment.md) records the image import and verification steps.
+
 #### W2-S1-T5 · Recreate DEV from source and record the environment setup steps
 
 - **Goal.** Prove environment reproducibility

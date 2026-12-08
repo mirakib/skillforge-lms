@@ -1,0 +1,181 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnhub-postgres-access
+data:
+  pg_hba.conf: |
+    # Bootstrap and readiness run as the administrator. Each API uses its own database.
+    local   all            all                   scram-sha-256
+    host    postgres       learnhub_admin        all  scram-sha-256
+    host    users_db       learnhub_users        all  scram-sha-256
+    host    courses_db     learnhub_courses      all  scram-sha-256
+    host    enrollment_db  learnhub_enrollments  all  scram-sha-256
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+spec:
+  replicas: 1
+  serviceName: postgres-headless
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: learnhub
+        app.kubernetes.io/component: postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      imagePullSecrets:
+        - name: dhi-pull
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: volume-permissions
+          image: dhi.io/postgres:17-debian13
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |-
+              mkdir -p "$PGDATA"
+              chmod 0700 "$PGDATA"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      containers:
+        - name: postgres
+          image: dhi.io/postgres:17-debian13
+          args:
+            - "-c"
+            - hba_file=/etc/learnhub-postgres/pg_hba.conf
+            - "-c"
+            - shared_buffers=64MB
+            - "-c"
+            - max_connections=40
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "learnhub_admin"
+            - name: POSTGRES_DB
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: learnhub-postgres-admin
+                  key: password
+            - name: POSTGRES_INITDB_ARGS
+              value: "--auth-host=scram-sha-256"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            exec:
+              command:
+                - "pg_isready"
+                - "-h"
+                - "127.0.0.1"
+                - "-U"
+                - "learnhub_admin"
+                - "-d"
+                - "postgres"
+                - "-t"
+                - "2"
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command:
+                - "pg_isready"
+                - "-h"
+                - "127.0.0.1"
+                - "-U"
+                - "learnhub_admin"
+                - "-d"
+                - "postgres"
+                - "-t"
+                - "2"
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: postgres
+            periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: postgres-access
+              mountPath: /etc/learnhub-postgres
+              readOnly: true
+      volumes:
+        - name: postgres-access
+          configMap:
+            name: learnhub-postgres-access
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 5Gi

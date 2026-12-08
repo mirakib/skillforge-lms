@@ -1,0 +1,94 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: learnhub-dev
+resources:
+  - namespace.yaml
+  - frontend.yaml
+  - nginx-config.yaml
+  - applications.yaml
+  - postgres.yaml
+  - postgres-bootstrap.yaml
+  - mongodb.yaml
+  - rabbitmq.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: learnhub-settings
+    envs:
+      - app.env
+  - name: learnhub-local-images
+    envs:
+      - images.env
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        config.kubernetes.io/local-config: "true"
+patches:
+  - path: resource-budget.patch.yaml
+  - target:
+      kind: Deployment|StatefulSet|Job
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+  - target:
+      kind: Deployment|StatefulSet
+      name: users|courses|enrollments|postgres|mongodb|rabbitmq
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/imagePullPolicy
+        value: Never
+  - target:
+      kind: StatefulSet|Job
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/imagePullSecrets
+replacements:
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.FRONTEND_IMAGE}
+    targets:
+      - select: {kind: Deployment, name: frontend}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.USERS_IMAGE}
+    targets:
+      - select: {kind: Deployment, name: users}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.COURSES_IMAGE}
+    targets:
+      - select: {kind: Deployment, name: courses}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.ENROLLMENTS_IMAGE}
+    targets:
+      - select: {kind: Deployment, name: enrollments}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.NOTIFICATIONS_IMAGE}
+    targets:
+      - select: {kind: Deployment, name: notifications}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.POSTGRES_IMAGE}
+    targets:
+      - select: {kind: StatefulSet, name: postgres}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
+      - select: {kind: Job, name: postgres-bootstrap-v1}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.MONGODB_IMAGE}
+    targets:
+      - select: {kind: StatefulSet, name: mongodb}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
+  - source: {kind: ConfigMap, name: learnhub-local-images, fieldPath: data.RABBITMQ_IMAGE}
+    targets:
+      - select: {kind: StatefulSet, name: rabbitmq}
+        fieldPaths:
+          - spec.template.spec.containers.0.image
+          - spec.template.spec.initContainers.0.image
