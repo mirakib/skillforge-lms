@@ -1,0 +1,14 @@
+# Set the actual registry paths and DEV-tested digests before deployment.
+imagePullSecrets:
+  application:
+    - name: learnhub-app-pull
+  infrastructure:
+    - name: dhi-pull
+images:
+  frontend: registry.example.invalid/learnhub/frontend:replace-me
+  users: registry.example.invalid/learnhub/users:replace-me
+  courses: registry.example.invalid/learnhub/courses:replace-me
+  enrollments: registry.example.invalid/learnhub/enrollments:replace-me
+  notifications: registry.example.invalid/learnhub/notifications:replace-me
+storage:
+  className: learnhub-local-retain

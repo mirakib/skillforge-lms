@@ -1,0 +1,296 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "clusterDomain": {
+      "$ref": "#/definitions/text"
+    },
+    "imagePullPolicy": {
+      "enum": [
+        "Always",
+        "IfNotPresent",
+        "Never"
+      ]
+    },
+    "imagePullSecrets": {
+      "type": "object",
+      "required": [
+        "application",
+        "infrastructure"
+      ],
+      "propertyNames": {
+        "enum": [
+          "application",
+          "infrastructure"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/pullSecrets"
+      }
+    },
+    "images": {
+      "type": "object",
+      "required": [
+        "frontend",
+        "users",
+        "courses",
+        "enrollments",
+        "notifications",
+        "postgres",
+        "mongodb",
+        "rabbitmq"
+      ],
+      "propertyNames": {
+        "enum": [
+          "frontend",
+          "users",
+          "courses",
+          "enrollments",
+          "notifications",
+          "postgres",
+          "mongodb",
+          "rabbitmq"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/text"
+      }
+    },
+    "replicas": {
+      "type": "object",
+      "required": [
+        "frontend",
+        "users",
+        "courses",
+        "enrollments",
+        "notifications"
+      ],
+      "propertyNames": {
+        "enum": [
+          "frontend",
+          "users",
+          "courses",
+          "enrollments",
+          "notifications"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/replicaCount"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "required": [
+        "frontend",
+        "users",
+        "courses",
+        "enrollments",
+        "notifications",
+        "postgres",
+        "mongodb",
+        "rabbitmq",
+        "postgresBootstrap"
+      ],
+      "propertyNames": {
+        "enum": [
+          "frontend",
+          "users",
+          "courses",
+          "enrollments",
+          "notifications",
+          "postgres",
+          "mongodb",
+          "rabbitmq",
+          "postgresBootstrap"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/resources"
+      }
+    },
+    "initResources": {
+      "type": "object",
+      "required": [
+        "databaseWait",
+        "volumePermissions"
+      ],
+      "propertyNames": {
+        "enum": [
+          "databaseWait",
+          "volumePermissions"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/resources"
+      }
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "DB_HOST",
+        "AMQP_HOST",
+        "AMQP_USER",
+        "MONGO_HOST",
+        "MONGO_WIREDTIGER_CACHE_GB",
+        "USER_URL",
+        "COURSE_URL"
+      ],
+      "propertyNames": {
+        "enum": [
+          "DB_HOST",
+          "AMQP_HOST",
+          "AMQP_USER",
+          "MONGO_HOST",
+          "MONGO_WIREDTIGER_CACHE_GB",
+          "USER_URL",
+          "COURSE_URL"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/text"
+      }
+    },
+    "existingSecrets": {
+      "type": "object",
+      "required": [
+        "auth",
+        "users",
+        "courses",
+        "enrollments",
+        "postgres",
+        "mongodb",
+        "notifications",
+        "rabbitmq",
+        "demo"
+      ],
+      "propertyNames": {
+        "enum": [
+          "auth",
+          "users",
+          "courses",
+          "enrollments",
+          "postgres",
+          "mongodb",
+          "notifications",
+          "rabbitmq",
+          "demo"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/text"
+      }
+    },
+    "storage": {
+      "type": "object",
+      "required": [
+        "className",
+        "sizes"
+      ],
+      "properties": {
+        "className": {
+          "$ref": "#/definitions/text"
+        },
+        "sizes": {
+          "type": "object",
+          "required": [
+            "postgres",
+            "mongodb",
+            "rabbitmq"
+          ],
+          "propertyNames": {
+            "enum": [
+              "postgres",
+              "mongodb",
+              "rabbitmq"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/text"
+          }
+        }
+      }
+    },
+    "demo": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "bootstrap": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "revision"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "definitions": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/definitions/text"
+          }
+        }
+      }
+    },
+    "quantities": {
+      "type": "object",
+      "required": [
+        "cpu",
+        "memory"
+      ],
+      "properties": {
+        "cpu": {
+          "$ref": "#/definitions/text"
+        },
+        "memory": {
+          "$ref": "#/definitions/text"
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "required": [
+        "requests",
+        "limits"
+      ],
+      "properties": {
+        "requests": {
+          "$ref": "#/definitions/quantities"
+        },
+        "limits": {
+          "$ref": "#/definitions/quantities"
+        }
+      }
+    }
+  }
+}

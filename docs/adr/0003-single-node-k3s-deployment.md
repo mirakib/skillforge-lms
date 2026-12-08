@@ -13,3 +13,7 @@
 Use a dedicated systemd-based Linux VM on a private VM network with outbound HTTPS. The VM definition should include Bash and curl, then invoke `sudo bash infra/dev/bootstrap-k3s.sh` from the repository root in the guest. The bootstrap pins the K3s release and its installer and uses the built-in single-server SQLite datastore. [Bootstrap script](../../infra/dev/bootstrap-k3s.sh) · [Redmine #660773](https://redmine.bjitgroup.com/issues/660773)
 
 Keep the generated admin kubeconfig root-only and enable Kubernetes Secret encryption at rest. Disable the bundled Traefik and ServiceLB components so the host bootstrap leaves application ingress to the workload definitions. Capture the bootstrap output and the single `Ready` node for the ticket. Keep the kubeconfig and node token on the VM.
+
+## Workload packaging
+
+One [Helm chart](../../infra/helm/learnhub/Chart.yaml) defines the shared workload resources. DEV values select local containerd images and `local-path` storage. PROD values select approved registry references and a retaining storage class. Provision namespaces, Secrets, and the PROD StorageClass outside the release lifecycle. Keep the StatefulSet and claim-template names stable when adopting existing data. [Deployment and migration guide](../deployment.md)

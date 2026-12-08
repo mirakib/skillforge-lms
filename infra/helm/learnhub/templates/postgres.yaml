@@ -1,0 +1,143 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: postgres
+spec:
+  replicas: 1
+  serviceName: postgres-headless
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      annotations:
+        checksum/postgres-access: {{ .Files.Get "files/pg_hba.conf" | sha256sum | quote }}
+      labels:
+        app.kubernetes.io/name: learnhub
+        app.kubernetes.io/component: postgres
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets.infrastructure }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: volume-permissions
+          image: {{ .Values.images.postgres | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.initResources.volumePermissions | nindent 12 }}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |-
+              mkdir -p "$PGDATA"
+              chmod 0700 "$PGDATA"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      containers:
+        - name: postgres
+          image: {{ .Values.images.postgres | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.resources.postgres | nindent 12 }}
+          args:
+            - "-c"
+            - hba_file=/etc/learnhub-postgres/pg_hba.conf
+            - "-c"
+            - shared_buffers=64MB
+            - "-c"
+            - max_connections=40
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "learnhub_admin"
+            - name: POSTGRES_DB
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecrets.postgres | quote }}
+                  key: password
+            - name: POSTGRES_INITDB_ARGS
+              value: "--auth-host=scram-sha-256"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            exec:
+              command:
+                - "pg_isready"
+                - "-h"
+                - "127.0.0.1"
+                - "-U"
+                - "learnhub_admin"
+                - "-d"
+                - "postgres"
+                - "-t"
+                - "2"
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command:
+                - "pg_isready"
+                - "-h"
+                - "127.0.0.1"
+                - "-U"
+                - "learnhub_admin"
+                - "-d"
+                - "postgres"
+                - "-t"
+                - "2"
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: postgres
+            periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: postgres-access
+              mountPath: /etc/learnhub-postgres
+              readOnly: true
+      volumes:
+        - name: postgres-access
+          configMap:
+            name: learnhub-postgres-access
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.storage.className | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.sizes.postgres | quote }}

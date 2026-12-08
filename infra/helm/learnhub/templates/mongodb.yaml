@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+  labels:
+    app.kubernetes.io/name: learnhub
+    app.kubernetes.io/component: mongodb
+spec:
+  replicas: 1
+  serviceName: mongodb-headless
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: mongodb
+  template:
+    metadata:
+      annotations:
+        checksum/settings: {{ .Values.settings | toJson | sha256sum | quote }}
+        checksum/mongo-bootstrap: {{ list (.Files.Get "files/mongo-bootstrap.sh") (.Files.Get "files/mongo-init.js") | toJson | sha256sum | quote }}
+      labels:
+        app.kubernetes.io/name: learnhub
+        app.kubernetes.io/component: mongodb
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets.infrastructure }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: bootstrap
+          image: {{ .Values.images.mongodb | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.resources.mongodb | nindent 12 }}
+          command: ["/bin/sh", "/bootstrap/bootstrap.sh"]
+          env:
+            - name: HOME
+              value: "/tmp"
+            - name: MONGO_WIREDTIGER_CACHE_GB
+              valueFrom:
+                configMapKeyRef:
+                  name: learnhub-settings
+                  key: MONGO_WIREDTIGER_CACHE_GB
+            - name: NOTIFICATIONS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecrets.notifications | quote }}
+                  key: password
+            - name: MONGO_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecrets.mongodb | quote }}
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
+            - name: bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+      containers:
+        - name: mongodb
+          image: {{ .Values.images.mongodb | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          resources:
+            {{- toYaml .Values.resources.mongodb | nindent 12 }}
+          command: ["mongod"]
+          args:
+            - --bind_ip_all
+            - --auth
+            - --dbpath
+            - /data/db/mongo
+            - --wiredTigerCacheSizeGB
+            - $(MONGO_WIREDTIGER_CACHE_GB)
+          ports:
+            - name: mongodb
+              containerPort: 27017
+          env:
+            - name: HOME
+              value: "/tmp"
+            - name: MONGO_WIREDTIGER_CACHE_GB
+              valueFrom:
+                configMapKeyRef:
+                  name: learnhub-settings
+                  key: MONGO_WIREDTIGER_CACHE_GB
+            - name: NOTIFICATIONS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecrets.notifications | quote }}
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            tcpSocket:
+              port: mongodb
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command:
+                - mongosh
+                - "mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000"
+                - --quiet
+                - --norc
+                - --eval
+                - >-
+                  const database = db.getSiblingDB('notifications_db');
+                  database.auth('learnhub_notifications', process.env.NOTIFICATIONS_DB_PASSWORD);
+                  quit(database.runCommand({ ping: 1 }).ok === 1 ? 0 : 1);
+            periodSeconds: 25
+            timeoutSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: mongodb
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+        - name: bootstrap
+          configMap:
+            name: learnhub-mongo-bootstrap
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.storage.className | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.sizes.mongodb | quote }}

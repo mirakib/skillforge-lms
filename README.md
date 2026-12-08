@@ -1,47 +1,35 @@
 # LearnHub
 
-LearnHub is a self-paced learning management system. Instructors create and publish courses with text lessons and external video links. Students enroll, track progress, and receive in-app notifications.
+LearnHub is a self-paced learning management system where instructors publish courses and students work through them at their own pace.
 
-## Run locally
+## What you can do
 
-Use Docker Engine or Docker Desktop with Linux containers and Docker Compose 2.24.4 or later. Copy `.env.example` to `.env` and set a different random value for every required secret. Use a JWT secret of at least 32 bytes. Set `DEMO_PASSWORD` to a password of 10–128 characters if you want demo courses and accounts.
+- **Students** can browse the course catalog, enroll in published courses, complete lessons, track their progress, and receive in-app notifications when they enroll or finish a course.
+- **Instructors** can build courses with written lessons and external video links, publish them to the catalog, and view enrollment rosters and learner progress.
 
-On a fresh checkout, this PowerShell snippet generates the local configuration and enables demo data.
+## Architecture
 
-```powershell
-if (Test-Path .env) { throw "An .env file already exists." }
-Get-Content .env.example | ForEach-Object {
-    if ($_ -match '^([A-Z_]+)=$') {
-        $bytes = New-Object byte[] 24
-        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-        "$($Matches[1])=$([BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant())"
-    } else { $_ }
-} | Set-Content -Encoding ascii .env
-```
+Nginx serves the React application and routes browser requests to four independently built backend services. Each backend owns its data. Users, Courses, and Enrollments each use a separate database on a shared PostgreSQL server. Notifications stores the inbox in MongoDB.
 
-```sh
-docker login dhi.io
-docker compose up --build -d --wait
-docker compose ps -a
-```
+![LearnHub multiservice architecture showing the browser, Nginx, four backend services, PostgreSQL, MongoDB, and RabbitMQ](docs/diagrams/multi-service-architecture.svg)
 
-Open [http://localhost:8080](http://localhost:8080). The Compose stack uses Docker Hardened Images for its build stages and infrastructure services. The `learnhub-dhi` project creates its own local volumes.
-
-On a Windows host where Docker is installed in Ubuntu WSL, run the Docker commands from Ubuntu or prefix them with `wsl --exec` from PowerShell.
-
-## Demo accounts
-
-| Role | Email | Password |
+| Component | Technology | Responsibility |
 | --- | --- | --- |
-| Instructor | `instructor@learnhub.example.com` | Value of `DEMO_PASSWORD` at first seed |
-| Student | `student@learnhub.example.com` | Value of `DEMO_PASSWORD` at first seed |
+| Frontend | React, Vite, Nginx | Student and instructor interfaces and API routing |
+| Users | Python, FastAPI, PostgreSQL | Registration, sign-in, and profiles |
+| Courses | Python, FastAPI, PostgreSQL | Course catalog, lesson management, and publishing |
+| Enrollments | Python, FastAPI, PostgreSQL | Enrollments, lesson progress, and instructor rosters |
+| Notifications | Node.js, Express, MongoDB | In-app inbox and notification read status |
 
-The demo seed includes eleven published courses across technology, design, data, and business. The instructor account is provisioned with demo data. Register in the browser to create additional student accounts.
+## How enrollment works
 
-## Project guide
+When a student enrolls or completes a course, the Enrollments service saves the change and a corresponding event in the same database transaction. A background worker publishes the event to RabbitMQ. The Notifications service stores it by event ID so a retry leaves a single inbox entry. The student’s request can complete while the notification is still being delivered.
 
-- [Demo walkthrough](docs/demo.md)
-- [Local deployment, operations and smoke tests](docs/deployment.md)
-- [Service architecture and design decisions](docs/architecture.md)
-- [Week 1 plan and handbook compliance matrix](TASKS.md)
+![Sequence diagram showing the enrollment request, database transaction, and asynchronous RabbitMQ notification delivery](docs/diagrams/sequence%20diagram.svg)
+
+## How it runs
+
+**Docker Compose** runs the full stack locally and serves the frontend at `http://localhost:8080` by default. Each application image is built from a Docker Hardened Image (DHI) base, and the database and broker containers also use DHI. Optional demo data includes instructor and student accounts and eleven published courses.
+
+**Helm on K3s** uses one chart with separate values for local DEV and the planned single-node AWS PROD deployment. The chart defines internal Services, persistent storage, and resource limits sized for the 4 GiB node. Local testing reaches the frontend through a port-forward. [Deployment guide](docs/deployment.md)
+
