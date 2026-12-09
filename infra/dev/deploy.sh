@@ -60,7 +60,23 @@ if [[ -n $existing_namespace ]]; then
     fi
 fi
 
-# Keep settings recorded by the current release, including its data-adoption override.
+# A Helm uninstall removes the values of an adopted release. Its original
+# bootstrap resources can remain alongside the retained PostgreSQL claim.
+if [[ -n $existing_namespace && -z $existing_release ]]; then
+    legacy_bootstrap=$("${kubectl[@]}" -n "$namespace" get configmap/learnhub-postgres-bootstrap \
+        --ignore-not-found -o 'jsonpath={.metadata.name}{":"}{.metadata.annotations.meta\.helm\.sh/release-name}')
+    if [[ $legacy_bootstrap == learnhub-postgres-bootstrap: ]]; then
+        postgres_phase=$("${kubectl[@]}" -n "$namespace" get pvc/data-postgres-0 \
+            --ignore-not-found -o 'jsonpath={.status.phase}')
+        bootstrap_complete=$("${kubectl[@]}" -n "$namespace" get job/postgres-bootstrap-v1 \
+            --ignore-not-found -o 'jsonpath={.status.conditions[?(@.type=="Complete")].status}')
+        if [[ $postgres_phase == Bound && $bootstrap_complete == True ]]; then
+            previous_values=$'bootstrap:\n  enabled: false'
+            printf 'Reusing the initialized DEV PostgreSQL volume from the legacy deployment.\n'
+        fi
+    fi
+fi
+
 values=(-f "$chart/values-dev.yaml" -f - "${overrides[@]}" --set ingress.enabled=true)
 rendered=$(helm template "$release" "$chart" --namespace "$namespace" "${values[@]}" <<< "$previous_values")
 mapfile -t images < <(awk '$1 == "image:" {gsub(/"/, "", $2); print $2}' <<< "$rendered" | sort -u)
