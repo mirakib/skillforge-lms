@@ -306,7 +306,7 @@ sudo k3s kubectl -n "$namespace" get secrets -o name
 
 ### 6.2. Reinstall the release
 
-Run `bash infra/dev/deploy.sh` again and repeat the frontend checks. The StatefulSets reuse their existing volumes. A fresh release with bootstrap enabled runs the idempotent PostgreSQL initialization Job again. If your prior release was adopted with bootstrap disabled, pass its values override explicitly after uninstalling because the prior release values are no longer available.
+Run `bash infra/dev/deploy.sh` again and repeat the frontend checks. The StatefulSets reuse their existing volumes. For an adopted deployment, the script skips PostgreSQL bootstrap when the original ConfigMap and completed bootstrap Job are present alongside the bound PostgreSQL claim. A fresh release otherwise uses the chart's bootstrap settings. Pass any custom values again after uninstalling, since the prior release values are removed.
 
 ## Adopt an existing DEV deployment
 
