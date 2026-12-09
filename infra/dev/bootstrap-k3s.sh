@@ -36,9 +36,7 @@ if ! command -v k3s >/dev/null 2>&1 || ! systemctl cat k3s.service >/dev/null 2>
         sh "$installer" server \
         --node-name "$node_name" \
         --write-kubeconfig-mode 0600 \
-        --secrets-encryption \
-        --disable=traefik \
-        --disable=servicelb
+        --secrets-encryption
 fi
 
 systemctl enable k3s.service

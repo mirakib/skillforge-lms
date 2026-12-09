@@ -42,6 +42,14 @@ spec:
   ingress:
     - from:
         - podSelector: {}
+        {{- if .Values.ingress.enabled }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        {{- end }}
       ports:
         - protocol: TCP
           port: 8080

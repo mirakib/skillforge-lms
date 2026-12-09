@@ -1,5 +1,7 @@
 # Import these exact image references into the K3s containerd image store.
 imagePullPolicy: Never
+ingress:
+  enabled: true
 images:
   frontend: docker.io/library/learnhub-dhi-frontend:latest
   users: docker.io/library/learnhub-dhi-users:latest

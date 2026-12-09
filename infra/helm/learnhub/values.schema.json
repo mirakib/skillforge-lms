@@ -5,6 +5,26 @@
     "clusterDomain": {
       "$ref": "#/definitions/text"
     },
+    "ingress": {
+      "type": "object",
+      "required": ["enabled", "host", "tlsSecretName"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "host": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$"
+        },
+        "tlsSecretName": {"type": "string"}
+      },
+      "if": {
+        "properties": {"tlsSecretName": {"minLength": 1}}
+      },
+      "then": {
+        "properties": {"host": {"minLength": 1}}
+      }
+    },
     "imagePullPolicy": {
       "enum": [
         "Always",
