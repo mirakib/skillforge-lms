@@ -31,5 +31,5 @@ When a student enrolls or completes a course, the Enrollments service saves the 
 
 **Docker Compose** runs the full stack locally and serves the frontend at `http://localhost:8080` by default. Each application image is built from a Docker Hardened Image (DHI) base, and the database and broker containers also use DHI. Optional demo data includes instructor and student accounts and eleven published courses.
 
-**Helm on K3s** uses one chart with separate values for local DEV and the planned single-node AWS PROD deployment. The chart defines internal Services, persistent storage, and resource limits sized for the 4 GiB node. Local testing reaches the frontend through a port-forward. [Deployment guide](docs/deployment.md)
+**Helm on K3s** uses one chart with separate values for local DEV and the planned single-node AWS PROD deployment. From DEV, run `bash infra/dev/deploy.sh` to install or upgrade LearnHub and print its Traefik URL. The chart defines internal Services, persistent storage, and resource limits sized for the 4 GiB node. [Deployment guide](docs/deployment.md)
 

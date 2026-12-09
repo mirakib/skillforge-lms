@@ -353,7 +353,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 - **Goal**
   - Package the complete stack for K3s
   - Set initial resource requests and service boundaries
-- **Approach.** Create shared Kubernetes manifests with environment-specific settings for the frontend, APIs, PostgreSQL, MongoDB, and RabbitMQ. Provide the database bootstrap job, cluster DNS, health probes, and storage claims.
+- **Approach.** Create shared Kubernetes manifests with environment-specific settings for the frontend, APIs, PostgreSQL, MongoDB, and RabbitMQ. Provide the database bootstrap job, cluster DNS, health probes, and storage claims. Route DEV browser traffic through bundled Traefik to the frontend Service.
 - **Done when**
   - Manifests validate and reference images and configuration for every service
   - Private dependencies use cluster networking and state uses persistent claims
@@ -388,10 +388,17 @@ frontend and catalog returned HTTP 200, and the instructor-to-student smoke
 test passed through the port-forward, including enrollment, completion, and
 notification delivery.
 
+On 9 December 2026, the DEV K3s service was restarted with bundled Traefik and
+ServiceLB enabled. Two consecutive executions of the [DEV deploy script](../infra/dev/deploy.sh)
+advanced the release to revision 3 and verified the UI, frontend liveness, and
+catalog through the node's HTTP endpoint. The Windows host received HTTP 200,
+the instructor-to-student smoke test passed through Traefik, and the three PVCs
+retained their identities and remained bound.
+
 #### W2-S1-T5 · Recreate DEV from source and record the environment setup steps
 
 - **Goal.** Prove environment reproducibility
-- **Approach.** Recreate the DEV environment or an isolated equivalent from the documented definitions and verify that the application reaches readiness.
+- **Approach.** Recreate the DEV environment or an isolated equivalent from the documented definitions. Use the DEV deploy script and verify application readiness and access through Traefik.
 - **Done when.** A clean deployment succeeds using repository code and documented inputs
 - **Evidence.** Fresh DEV provisioning log and readiness evidence
 

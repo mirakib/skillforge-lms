@@ -1,5 +1,10 @@
 # Supply values-dev.yaml or values-prod.yaml for the intended environment.
 clusterDomain: cluster.local
+ingress:
+  enabled: false
+  # Leave empty for direct node-IP access on a dedicated DEV node.
+  host: ""
+  tlsSecretName: ""
 imagePullPolicy: IfNotPresent
 imagePullSecrets:
   application: []
