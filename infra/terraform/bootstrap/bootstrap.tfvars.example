@@ -1,0 +1,2 @@
+aws_account_id = "REPLACE_WITH_ASSIGNED_ACCOUNT_ID"
+aws_region     = "ap-southeast-1"

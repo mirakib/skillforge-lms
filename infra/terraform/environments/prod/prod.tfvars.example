@@ -1,0 +1,45 @@
+aws_account_id         = "REPLACE_WITH_ASSIGNED_ACCOUNT_ID"
+aws_region             = "ap-southeast-1"
+operator_principal_arn = "arn:aws:iam::REPLACE_WITH_ASSIGNED_ACCOUNT_ID:user/REPLACE_WITH_YOUR_IAM_USER"
+
+# Set false to deploy over Session Manager without a custom Run Command document.
+# create_deployment_document = false
+
+network = {
+  availability_zone = "ap-southeast-1a" # Confirm t3a.medium is offered in the assigned account's AZ.
+  vpc_cidr          = "10.0.0.0/18"
+  subnet_new_bits   = 6
+  subnet_number     = 0
+}
+
+node = {
+  ami_id                         = "REPLACE_WITH_APPROVED_AMD64_UBUNTU_AMI"
+  root_volume_gib                = 30
+  k3s_version                    = "v1.37.3+k3s1"
+  helm_version                   = "v4.3.3"
+  ecr_credential_provider_url    = "REPLACE_WITH_VERIFIED_KUBERNETES_AWS_PROVIDER_HTTPS_URL"
+  ecr_credential_provider_sha256 = "REPLACE_WITH_VERIFIED_SHA256"
+}
+
+schedule = {
+  enabled        = true
+  timezone       = "Asia/Dhaka"
+  utc_offset     = "+06:00"
+  start_hour     = 9
+  stop_hour      = 17
+  excluded_dates = ["2026-12-16", "2026-12-25"]
+}
+
+# Set after approval and provision the corresponding TLS parameters before deploying.
+# ingress = {
+#   hostname       = "learnhub.example.com"
+#   approved_cidrs = ["203.0.113.10/32"]
+# }
+
+# Supply the existing, trainer-approved provider to enable GitHub Actions roles.
+# github = {
+#   oidc_provider_arn      = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+#   repository             = "OWNER/REPOSITORY"
+#   publish_branch         = "main"
+#   production_environment = "production"
+# }

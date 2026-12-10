@@ -352,24 +352,11 @@ After adoption, use `bash infra/dev/deploy.sh` for upgrades. The script reuses t
 
 ## PROD deployment
 
-Use [PROD values](../infra/helm/learnhub/values-prod.yaml) with `learnhub-prod`. Set the tested application image digests. Create the namespace, the application Secrets listed above, and the `learnhub-app-pull` and `dhi-pull` registry Secrets of type `kubernetes.io/dockerconfigjson`. Confirm the `local-path` provisioner uses the approved EBS-backed data path before applying the [retaining storage class](../infra/helm/learnhub-local-retain.yaml).
+Provision AWS Singapore and bootstrap the node from the [Terraform guide](../infra/terraform/README.md). Cloud-init installs K3s and Helm and prepares `learnhub-prod` and the EBS-backed retaining StorageClass.
 
-### Provision the PROD storage class before the first install
+With `create_deployment_document = false`, use Session Manager to install the shared chart with [PROD values](../infra/helm/learnhub/values-prod.yaml). Supply the eight approved private ECR image digests and create the application Secrets in `learnhub-prod` from Parameter Store. The EC2 bootstrap configures ECR authentication on the node. For the optional SSM Run Command deployment, the Academy must authorize the custom document and version-specific reads of the S3 release bundle.
 
-```sh
-sudo k3s kubectl apply -f infra/helm/learnhub-local-retain.yaml
-```
-
-To expose PROD, enable Traefik on the PROD cluster, create a TLS Secret in `learnhub-prod`, and set `ingress.enabled: true`, `ingress.host`, and `ingress.tlsSecretName` in your PROD values override. Point DNS at the approved endpoint and allow HTTPS from the intended clients. Verify that the login rate limiter sees the correct client source IP behind Traefik.
-
-Deploy using the approved PROD values and any environment override after rendering and validating the chart.
-
-```sh
-helm lint infra/helm/learnhub -f infra/helm/learnhub/values-prod.yaml
-sudo helm upgrade --install learnhub infra/helm/learnhub \
-  --kubeconfig /etc/rancher/k3s/k3s.yaml --namespace learnhub-prod \
-  -f infra/helm/learnhub/values-prod.yaml --wait --wait-for-jobs --timeout 10m
-```
+Set the approved HTTPS hostname and client ranges in the Terraform inputs and seed its TLS parameters before releasing. Point DNS at the approved endpoint and verify that the login rate limiter sees the correct client source IP behind Traefik.
 
 ## Docker Compose baseline
 

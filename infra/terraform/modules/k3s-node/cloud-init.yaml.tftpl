@@ -1,0 +1,24 @@
+#cloud-config
+disable_root: true
+ssh_pwauth: false
+
+write_files:
+  - path: /etc/learnhub/bootstrap.json
+    permissions: '0600'
+    encoding: b64
+    content: ${bootstrap_config}
+  - path: /usr/local/sbin/learnhub-bootstrap
+    permissions: '0750'
+    encoding: b64
+    content: ${bootstrap_script}
+  - path: /usr/local/sbin/learnhub-deploy
+    permissions: '0750'
+    encoding: b64
+    content: ${deploy_script}
+  - path: /etc/learnhub/storage-class.yaml
+    permissions: '0644'
+    encoding: b64
+    content: ${storage_class}
+
+runcmd:
+  - [ /usr/local/sbin/learnhub-bootstrap ]

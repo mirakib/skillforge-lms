@@ -1,0 +1,5 @@
+bucket       = "trainee-30255-learnhub-s3-iac-state"
+key          = "learnhub/prod/terraform.tfstate"
+region       = "ap-southeast-1"
+encrypt      = true
+use_lockfile = true

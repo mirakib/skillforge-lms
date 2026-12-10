@@ -8,3 +8,14 @@ dist/
 __pycache__/
 .pytest_cache/
 .venv/
+
+/infra/ecr-credential-provider
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+backend.hcl
+crash.log
+crash.*.log
