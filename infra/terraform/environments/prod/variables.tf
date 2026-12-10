@@ -20,8 +20,9 @@ variable "network" {
     vpc_cidr          = optional(string, "10.0.0.0/18")
     subnet_new_bits   = optional(number, 6)
     subnet_number     = optional(number, 0)
+    web_ingress_cidrs = optional(set(string))
   })
-  description = "VPC and the single public subnet. Defaults carve out 10.0.0.0/24."
+  description = "VPC, public subnet and optional source ranges for TCP 80 and 443. Defaults carve out 10.0.0.0/24."
 
   validation {
     condition = (
@@ -29,6 +30,14 @@ variable "network" {
       can(cidrsubnet(var.network.vpc_cidr, var.network.subnet_new_bits, var.network.subnet_number))
     )
     error_message = "Supply a valid IPv4 CIDR and subnet bits/index contained within it."
+  }
+
+  validation {
+    condition = alltrue([
+      for cidr in coalesce(var.network.web_ingress_cidrs, toset([])) :
+      can(cidrnetmask(cidr)) && !endswith(cidr, "/0")
+    ])
+    error_message = "Supply specific approved IPv4 CIDRs for web ingress."
   }
 }
 
@@ -38,7 +47,7 @@ variable "ingress" {
     approved_cidrs = set(string)
   })
   default     = null
-  description = "Approved HTTPS hostname and source ranges. Leave null for SSM-only access."
+  description = "Approved TLS hostname and HTTPS source ranges used when network.web_ingress_cidrs is omitted."
 
   validation {
     condition = var.ingress == null ? true : (
