@@ -432,13 +432,14 @@ retained their identities and remained bound.
 #### W2-S2-T1 · Provision the approved AWS network, registry, and K3s instance with Terraform
 
 - **Goal.** Create the PROD footprint from code
-- **Approach.** Use one assigned region, tagged resources, one t3a.medium, and up to 30 GB of gp3. Configure the assigned network range, required names, IAM boundaries, and remote state within the approved AWS services.
+- **Approach.** Use Singapore, tagged resources, one t3a.medium, and up to 30 GB of gp3. Configure the assigned network range, required names, IAM boundaries, and remote state within the approved AWS services. [Terraform provisioning guide](../infra/terraform/README.md)
 - **Done when**
   - Terraform creates only approved resources with required names and tags
   - Access uses scoped roles and the approved administration path
 - **Evidence**
   - Terraform plan and apply output
   - AWS inventory and tag export
+- **Verified 10 Dec 2026.** Terraform added 21 resources in Singapore with no replacements or deletions. EC2 instance `i-02b3ca3bbbed3fc27` was running, passed both AWS health checks, and reported `Online` in Systems Manager. Outbound TCP 80 and 443 each carried all five required tags, and all six workday schedules were enabled. A follow-up Terraform plan reported no changes.
 
 #### W2-S2-T2 · Bootstrap K3s on the AWS node and publish approved application images
 
@@ -446,6 +447,7 @@ retained their identities and remained bound.
 - **Approach.** Configure K3s and private registry access on the assigned instance. Publish the application images and keep immutable digests for deployment evidence.
 - **Done when.** The AWS node reports Ready and can pull the required application images from ECR
 - **Evidence.** K3s bootstrap output plus ECR image digests
+- **Bootstrap verified 10 Dec 2026.** The K3s node reached `Ready`, Traefik completed its rollout, and the bootstrap created the `learnhub-prod` namespace and `learnhub-local-retain` StorageClass.
 
 #### W2-S2-T3 · Deploy LearnHub to AWS PROD with private stateful services
 
