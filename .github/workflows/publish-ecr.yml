@@ -1,0 +1,168 @@
+name: Publish LearnHub images to ECR
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learnhub-ecr-publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      ECR_REPOSITORY_PREFIX: trainee-30255-learnhub-ecr
+      # Matches the image keys in the Helm chart and Terraform ECR repositories.
+      RELEASE_SERVICES: frontend users courses enrollments notifications postgres mongodb rabbitmq
+
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Configure Compose smoke test
+        run: |
+          if [[ "$AWS_REGION" != ap-southeast-1 ]]; then
+            echo 'Set the AWS_REGION Actions variable to ap-southeast-1.' >&2
+            exit 1
+          fi
+          if [[ ! "$ECR_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo 'Set the AWS_ACCOUNT_ID Actions variable to the 12-digit ECR account ID.' >&2
+            exit 1
+          fi
+          umask 077
+          smoke_env="$RUNNER_TEMP/learnhub-smoke.env"
+          printf 'SMOKE_ENV=%s\nTESTED_IMAGES=%s\nPROD_IMAGE_VALUES=%s\n' \
+            "$smoke_env" "$RUNNER_TEMP/learnhub-tested-images.tsv" "$RUNNER_TEMP/images-prod.yaml" >> "$GITHUB_ENV"
+          for key in JWT_SECRET POSTGRES_ADMIN_PASSWORD USERS_DB_PASSWORD COURSES_DB_PASSWORD \
+            ENROLLMENTS_DB_PASSWORD MONGO_ADMIN_PASSWORD NOTIFICATIONS_DB_PASSWORD AMQP_PASSWORD DEMO_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$key" "$value" >> "$smoke_env"
+          done
+
+      - name: Log in to Docker Hardened Images
+        env:
+          DHI_USERNAME: ${{ vars.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          : "${DHI_USERNAME:?Set the DHI_USERNAME Actions variable}"
+          : "${DHI_TOKEN:?Set the DHI_TOKEN Actions secret}"
+          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
+
+      - name: Build applications and pull backing images
+        run: |
+          docker compose --env-file "$SMOKE_ENV" build --pull
+          docker compose --env-file "$SMOKE_ENV" pull postgres mongodb rabbitmq
+
+      - name: Test the release images
+        env:
+          LEARNHUB_URL: http://127.0.0.1:8080
+        run: |
+          docker compose --env-file "$SMOKE_ENV" up -d --no-build --pull never --wait --wait-timeout 240
+          for service in $RELEASE_SERVICES; do
+            container_id=$(docker compose --env-file "$SMOKE_ENV" ps --quiet "$service")
+            image_id=$(docker container inspect --format '{{.Image}}' "$container_id")
+            printf '%s\t%s\n' "$service" "$image_id"
+          done > "$TESTED_IMAGES"
+
+          notification_image=$(awk '$1 == "notifications" { print $2 }' "$TESTED_IMAGES")
+          docker run --rm --network none \
+            --mount "type=bind,src=$PWD/services/notifications/events.test.js,dst=/app/events.test.js,readonly" \
+            "$notification_image" --test /app/events.test.js
+          DEMO_PASSWORD=$(sed -n 's/^DEMO_PASSWORD=//p' "$SMOKE_ENV") python3 tests/smoke.py
+
+      - name: Stop the smoke test stack
+        if: always()
+        run: |
+          if [[ -s "$SMOKE_ENV" ]]; then
+            docker compose --env-file "$SMOKE_ENV" down --volumes
+          fi
+          docker logout dhi.io
+
+      - name: Scan the tested images with Grype
+        run: |
+          version=0.122.0
+          archive="grype_${version}_linux_amd64.tar.gz"
+          checksum=e697e6f7224637df87e267e4318cc027feae99a8e1b80280241d32b9ee5d4920
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/anchore/grype/releases/download/v${version}/${archive}" --output "$archive"
+          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
+          tar -xzf "$archive" grype
+          ./grype db update
+          ./grype db status
+          export GRYPE_DB_AUTO_UPDATE=false
+
+          while IFS=$'\t' read -r service image_id; do
+            echo "Scanning $service ($image_id)"
+            ./grype --from docker --fail-on critical "$image_id"
+          done < "$TESTED_IMAGES"
+
+      - name: Publish immutable images and write Helm values
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
+          AWS_PAGER: ''
+        run: |
+          : "${AWS_ACCESS_KEY_ID:?Set the AWS_ECR_PUBLISH_ACCESS_KEY_ID Actions secret}"
+          : "${AWS_SECRET_ACCESS_KEY:?Set the AWS_ECR_PUBLISH_SECRET_ACCESS_KEY Actions secret}"
+          account=$(aws sts get-caller-identity --query Account --output text)
+          if [[ "$account" != "$ECR_ACCOUNT_ID" ]]; then
+            echo 'The publishing credentials must belong to the account set in AWS_ACCOUNT_ID.' >&2
+            exit 1
+          fi
+          registry="${ECR_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null' EXIT
+          # A new tag on each run attempt also allows retries after a partial push.
+          tag="sha-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          {
+            printf '# Source commit: %s\n# GitHub Actions run: %s/%s/actions/runs/%s/attempts/%s\n' \
+              "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            # The PROD node authenticates to ECR through its kubelet credential provider.
+            printf 'imagePullSecrets:\n  application: []\n  infrastructure: []\nimages:\n'
+            while IFS=$'\t' read -r service image_id; do
+              repository="${ECR_REPOSITORY_PREFIX}-${service}"
+              tagged_image="${registry}/${repository}:${tag}"
+              docker tag "$image_id" "$tagged_image" >&2
+              docker push --platform linux/amd64 "$tagged_image" >&2
+              digest=$(aws ecr describe-images --repository-name "$repository" \
+                --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+                echo "ECR did not return a valid digest for $repository." >&2
+                exit 1
+              fi
+              printf '  %s: %s/%s@%s\n' "$service" "$registry" "$repository" "$digest"
+            done < "$TESTED_IMAGES"
+          } > "$PROD_IMAGE_VALUES"
+
+          {
+            printf '### LearnHub images published to ECR\n\n'
+            printf 'Commit `%s` passed the Compose tests and Grype Critical gate.\n\n' "$GITHUB_SHA"
+            printf 'ECR tag `%s`\n\n' "$tag"
+            printf 'Download `images-prod.yaml` and pass it after `values-prod.yaml` in the manual Helm deployment.\n\n'
+            printf '```yaml\n'
+            cat "$PROD_IMAGE_VALUES"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload digest-pinned Helm values
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: images-prod-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.PROD_IMAGE_VALUES }}
+          if-no-files-found: error
