@@ -14,6 +14,11 @@ variable "availability_zone" { type = string }
 variable "https_cidrs" { type = set(string) }
 variable "tags" { type = map(string) }
 
+variable "http_cidrs" {
+  type    = set(string)
+  default = []
+}
+
 resource "aws_vpc" "this" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
@@ -57,6 +62,18 @@ resource "aws_security_group" "node" {
   tags        = { Name = "${var.prefix}-sg-app" }
 }
 
+resource "aws_vpc_security_group_ingress_rule" "http" {
+  provider = aws.security_group_rules
+  for_each = var.http_cidrs
+
+  security_group_id = aws_security_group.node.id
+  description       = "Approved LearnHub HTTP client"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_ipv4         = each.key
+}
+
 resource "aws_vpc_security_group_ingress_rule" "https" {
   provider = aws.security_group_rules
   for_each = var.https_cidrs
@@ -67,7 +84,6 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
   from_port         = 443
   to_port           = 443
   cidr_ipv4         = each.key
-
 }
 
 resource "aws_vpc_security_group_egress_rule" "web" {
@@ -85,6 +101,7 @@ resource "aws_vpc_security_group_egress_rule" "web" {
 locals {
   rule_ids = merge(
     { for name, rule in aws_vpc_security_group_egress_rule.web : "egress-${name}" => rule.id },
+    { for cidr, rule in aws_vpc_security_group_ingress_rule.http : "ingress-http-${replace(replace(cidr, ".", "-"), "/", "-")}" => rule.id },
     { for cidr, rule in aws_vpc_security_group_ingress_rule.https : "ingress-${replace(replace(cidr, ".", "-"), "/", "-")}" => rule.id },
   )
   rule_tags = flatten([

@@ -10,6 +10,7 @@ network = {
   vpc_cidr          = "10.0.0.0/18"
   subnet_new_bits   = 6
   subnet_number     = 0
+  # web_ingress_cidrs = [0.0.0.0/32"] # Optional allowlist for TCP 80 and 443.
 }
 
 node = {

@@ -20,7 +20,8 @@ module "network" {
   vpc_cidr          = var.network.vpc_cidr
   subnet_cidr       = cidrsubnet(var.network.vpc_cidr, var.network.subnet_new_bits, var.network.subnet_number)
   availability_zone = var.network.availability_zone
-  https_cidrs       = var.ingress == null ? toset([]) : var.ingress.approved_cidrs
+  http_cidrs        = coalesce(var.network.web_ingress_cidrs, toset([]))
+  https_cidrs       = coalesce(var.network.web_ingress_cidrs, var.ingress == null ? toset([]) : var.ingress.approved_cidrs)
 }
 
 module "node" {
