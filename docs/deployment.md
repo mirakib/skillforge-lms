@@ -330,6 +330,22 @@ In GitHub, confirm `learnhub-dev-wsl` is **Idle** and carries the `learnhub-dev`
 
 After [the workflow](../.github/workflows/verify-dev.yml) reaches `main`, run **Actions → Verify LearnHub DEV → Run workflow**. The job exercises the deployed DEV app and creates smoke-test records. To install or upgrade the DEV app, follow [Deploy and verify](#5-deploy-and-verify).
 
+### 5.6. Deploy ECR releases from GitHub Actions
+
+Run [Deploy LearnHub](../.github/workflows/learnhub-deploy.yml) manually from `main`. It selects images using the diff from the last successful release, builds and scans the selected images, and carries the other ECR digests forward. For the first release, `LEARNHUB_BOOTSTRAP_RUN_ID` can point to a successful run of the retired ECR publisher on `main`. Without an available baseline the workflow builds all eight images. A Critical finding fails the affected image job.
+
+The DEV job checks the K3s API, ingress and ECR before Helm runs. Any HTTP status can establish transport reachability for an empty ingress. After Helm, the job verifies all eight image references and runs the instructor-to-student smoke test. The runner uses the existing DEV demo password.
+
+Prepare the DEV runner once from the Ubuntu admin account.
+
+- Apply [runner-access.yaml](../infra/dev/runner-access.yaml). Store the `learnhub-deploy-token` ServiceAccount token and its CA in a kubeconfig for `https://127.0.0.1:6443`. Place it at `~learnhub-runner/.kube/learnhub-dev`, owned by `learnhub-runner` with mode `0600`. Keep the kubeconfig in the guest.
+- Install [ecr-pull-password.sh](../infra/dev/ecr-pull-password.sh) as the root-owned executable `/usr/local/sbin/learnhub-dev-ecr-password`. Use `visudo` to allow `learnhub-runner` to call that exact executable with no arguments as the local AWS operator account. Set `LEARNHUB_ECR_AUTH_USER` in the GitHub `dev` environment to that Ubuntu username. The helper restricts the assumed AWS session to pulls from the project's ECR repositories.
+- Keep `LEARNHUB_URL` and `DEMO_PASSWORD` configured in the `dev` environment. Prepare the DEV namespace and application Secrets with the [initial install](#51-install-or-upgrade-dev).
+
+Select **Promote the DEV-verified release to PROD through SSM** when the approved release should go to both environments. The `production` environment must be restricted to `main`. Configure `PROD_INSTANCE_ID` and `PROD_RELEASE_BUCKET` from the Terraform deployment. Supply the approved operator credentials as environment secrets `AWS_PROD_ACCESS_KEY_ID` and `AWS_PROD_SECRET_ACCESS_KEY`, plus `AWS_PROD_SESSION_TOKEN` for temporary credentials.
+
+Before staging a PROD bundle, the job requires an online SSM agent and an available version of the project deployment document. The command reads the versioned S3 bundle, verifies its checksum, installs the DEV-tested digests, and checks the UI, liveness, and catalog from the node. With `create_deployment_document = false`, use the manual Session Manager path in [PROD deployment](#prod-deployment).
+
 ## 6. Stop and restart
 
 ### 6.1. Uninstall the application release

@@ -121,6 +121,18 @@ data "aws_iam_policy_document" "deploy" {
     actions   = ["ssm:GetCommandInvocation"]
     resources = ["*"]
   }
+
+  statement {
+    sid       = "CheckManagedNodeReachability"
+    actions   = ["ssm:DescribeInstanceInformation"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "ReadLearnHubDeploymentDocument"
+    actions   = ["ssm:DescribeDocument"]
+    resources = [aws_ssm_document.deploy[0].arn]
+  }
 }
 
 data "aws_iam_policy_document" "publish" {
