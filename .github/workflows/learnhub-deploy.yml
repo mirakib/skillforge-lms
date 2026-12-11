@@ -251,9 +251,6 @@ jobs:
     runs-on: [self-hosted, linux, x64, learnhub-dev]
     environment: dev
     timeout-minutes: 25
-    env:
-      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
-      LEARNHUB_ECR_AUTH_USER: ${{ vars.LEARNHUB_ECR_AUTH_USER }}
     steps:
       - name: Check out the chart and DEV deployment commands
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -261,6 +258,8 @@ jobs:
           persist-credentials: false
 
       - name: Check DEV Kubernetes API, ingress and ECR reachability
+        env:
+          LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
         run: bash infra/dev/deploy-release.sh preflight
 
       - name: Download the release verified by CI
@@ -270,10 +269,13 @@ jobs:
           path: ${{ runner.temp }}/learnhub-release
 
       - name: Deploy the pinned ECR images with Helm
+        env:
+          LEARNHUB_ECR_AUTH_USER: ${{ vars.LEARNHUB_ECR_AUTH_USER }}
         run: bash infra/dev/deploy-release.sh deploy "$RUNNER_TEMP/learnhub-release/release.json"
 
       - name: Verify DEV digests and ingress and run the smoke test
         env:
+          LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
           DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
         run: bash infra/dev/deploy-release.sh verify "$RUNNER_TEMP/learnhub-release/release.json"
 
@@ -288,8 +290,6 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_PROD_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_PROD_SECRET_ACCESS_KEY }}
       AWS_SESSION_TOKEN: ${{ secrets.AWS_PROD_SESSION_TOKEN }}
-      PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
-      PROD_RELEASE_BUCKET: ${{ vars.PROD_RELEASE_BUCKET }}
     steps:
       - name: Check out the PROD deployment commands
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -298,6 +298,8 @@ jobs:
 
       - name: Check PROD SSM agent and deployment document reachability
         id: preflight
+        env:
+          PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
         run: |
           : "${AWS_ACCESS_KEY_ID:?Set the approved production AWS access key}"
           : "${AWS_SECRET_ACCESS_KEY:?Set the approved production AWS secret}"
@@ -312,10 +314,13 @@ jobs:
       - name: Upload the versioned release and submit the SSM deployment
         id: deploy
         env:
+          PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
+          PROD_RELEASE_BUCKET: ${{ vars.PROD_RELEASE_BUCKET }}
           PROD_DOCUMENT_VERSION: ${{ steps.preflight.outputs.document_version }}
         run: bash infra/ci/deploy-prod.sh deploy "$RUNNER_TEMP/learnhub-release"
 
       - name: Verify PROD deployment, ingress, liveness and catalog through SSM
         env:
+          PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
           COMMAND_ID: ${{ steps.deploy.outputs.command_id }}
         run: bash infra/ci/deploy-prod.sh verify "$COMMAND_ID"
