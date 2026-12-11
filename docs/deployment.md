@@ -280,6 +280,55 @@ LEARNHUB_URL="$LEARNHUB_URL" python3 tests/smoke.py
 | Instructor | `instructor@learnhub.example.com` |
 | Student | `student@learnhub.example.com` |
 
+### 5.5. Verify DEV from a GitHub Actions self-hosted runner
+
+Install the Linux x64 runner inside the Ubuntu WSL2 guest that hosts K3s. Use a dedicated Linux account for the runner. The job needs Git, curl, Python 3, outbound HTTPS to GitHub, and access to the DEV Traefik URL. The test uses the application over HTTP or HTTPS. Keep cluster administration in the VM's admin account.
+
+From the Ubuntu administrator shell, create the account once and switch to it.
+
+```bash
+sudo adduser --disabled-password --gecos '' learnhub-runner
+sudo -iu learnhub-runner
+```
+
+Place the runner files in the Linux account's home directory. The following download uses the Linux x64 `2.338.2` release. If GitHub shows a newer package, use its download URL and matching checksum. [Runner release and checksums](https://github.com/actions/runner/releases/tag/v2.338.2)
+
+```bash
+mkdir -p ~/actions-runner
+cd ~/actions-runner
+archive=actions-runner-linux-x64-2.338.2.tar.gz
+curl --fail --location --output "$archive" \
+  "https://github.com/actions/runner/releases/download/v2.338.2/$archive" &&
+  printf '%s  %s\n' baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40 "$archive" |
+    sha256sum --check &&
+  tar -xzf "$archive"
+```
+
+In `mirakib/skillforge-lms`, open **Settings → Actions → Runners → New self-hosted runner**. Select **Linux → x64** and copy a fresh one-hour registration token. Paste it at the hidden prompt in the Ubuntu runner account's shell. [GitHub runner registration](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners)
+
+```bash
+read -rsp 'GitHub runner registration token: ' runner_registration_token
+printf '\n'
+./config.sh --unattended --url https://github.com/mirakib/skillforge-lms \
+  --token "$runner_registration_token" --name learnhub-dev-wsl --labels learnhub-dev
+unset runner_registration_token
+```
+
+After registration, exit the runner account's shell and enter the following from the Ubuntu administrator account. Keep the WSL guest running when dispatching a job, since its systemd services depend on the guest being active. [GitHub runner service](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/configure-the-application) · [WSL systemd](https://learn.microsoft.com/windows/wsl/systemd)
+
+```bash
+sudo -i
+cd /home/learnhub-runner/actions-runner
+./svc.sh install learnhub-runner
+./svc.sh start
+./svc.sh status
+exit
+```
+
+In GitHub, confirm `learnhub-dev-wsl` is **Idle** and carries the `learnhub-dev` label. Under **Settings → Environments**, create `dev`, restrict deployments to `main`, and add `LEARNHUB_URL` as a variable and `DEMO_PASSWORD` as a secret. Use the URL printed by the DEV deploy script and the password used to seed the DEV demo accounts. If the runner cannot reach the URL, check `learnhub-dev` for a ready frontend and ingress, then try the Traefik health URL from inside Ubuntu. Update the variable if the WSL IP changes. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+After [the workflow](../.github/workflows/verify-dev.yml) reaches `main`, run **Actions → Verify LearnHub DEV → Run workflow**. The job exercises the deployed DEV app and creates smoke-test records. To install or upgrade the DEV app, follow [Deploy and verify](#5-deploy-and-verify).
+
 ## 6. Stop and restart
 
 ### 6.1. Uninstall the application release
