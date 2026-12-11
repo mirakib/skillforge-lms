@@ -1,0 +1,321 @@
+name: Deploy LearnHub
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_prod:
+        description: Promote the DEV-verified release to PROD through SSM
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: learnhub-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+  ECR_REPOSITORY_PREFIX: trainee-30255-learnhub-ecr
+
+jobs:
+  detect-changes:
+    name: Detect changed services
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.detect.outputs.services }}
+      baseline: ${{ steps.detect.outputs.baseline }}
+      bootstrap_revision: ${{ steps.detect.outputs.bootstrap_revision }}
+    steps:
+      - name: Check out release history
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Load the previous verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP_RUN_ID: ${{ vars.LEARNHUB_BOOTSTRAP_RUN_ID }}
+        run: |
+          previous=$(gh run list --workflow learnhub-deploy.yml --branch main --status success \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -n "$previous" ]]; then
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous/artifacts" --paginate \
+              --jq '.artifacts[] | select(.name=="learnhub-release" and .expired==false) | .id' |
+              grep -q .; then
+              gh run download "$previous" --name learnhub-release --dir "$RUNNER_TEMP/learnhub-baseline"
+            else
+              echo 'The previous release artifact expired. This run will rebuild all images.'
+            fi
+          elif [[ -n "$BOOTSTRAP_RUN_ID" ]]; then
+            [[ "$BOOTSTRAP_RUN_ID" =~ ^[0-9]+$ ]]
+            origin=$(gh run view "$BOOTSTRAP_RUN_ID" --json conclusion,headBranch,headSha,workflowName)
+            source=$(jq -er '
+              select(.conclusion=="success" and .headBranch=="main" and
+                     .workflowName=="Publish LearnHub images to ECR") | .headSha' <<< "$origin")
+            gh run download "$BOOTSTRAP_RUN_ID" --pattern 'images-prod-*' --dir "$RUNNER_TEMP/learnhub-baseline"
+            mapfile -t values_files < <(find "$RUNNER_TEMP/learnhub-baseline" -name images-prod.yaml -type f)
+            [[ ${#values_files[@]} == 1 ]]
+            python3 infra/ci/release.py --baseline "$RUNNER_TEMP/learnhub-baseline/release.json" \
+              import-publish-artifact "${values_files[0]}" "$source"
+          fi
+
+      - name: Select build jobs and PostgreSQL bootstrap revision
+        id: detect
+        run: |
+          report=$(python3 infra/ci/release.py --baseline "$RUNNER_TEMP/learnhub-baseline/release.json" detect)
+          services=$(jq -c .services <<< "$report")
+          revision=$(jq -r .previous_revision <<< "$report")
+          if [[ $(jq -r .rotate_bootstrap <<< "$report") == true ]]; then
+            revision=$((GITHUB_RUN_ID * 1000 + GITHUB_RUN_ATTEMPT))
+          fi
+          printf 'services=%s\nbaseline=%s\nbootstrap_revision=%s\n' \
+            "$services" "$(jq -c .baseline <<< "$report")" "$revision" >> "$GITHUB_OUTPUT"
+          printf 'Selected images  %s\n' "$services"
+
+  publish-images:
+    name: Build, test, scan and publish ${{ matrix.service }}
+    needs: detect-changes
+    if: needs.detect-changes.outputs.services != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.detect-changes.outputs.services) }}
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Authenticate Docker Hardened Images
+        env:
+          DHI_USERNAME: ${{ vars.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          : "${DHI_USERNAME:?Set DHI_USERNAME}" "${DHI_TOKEN:?Set DHI_TOKEN}"
+          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
+
+      - name: Build or pull the selected image
+        id: build
+        run: |
+          case "$SERVICE" in
+            frontend|users|courses|enrollments|notifications)
+              docker build --pull --platform linux/amd64 --file "services/$SERVICE/Dockerfile" \
+                --tag "learnhub-candidate:$SERVICE" .
+              ;;
+            postgres|mongodb|rabbitmq)
+              for key in JWT_SECRET POSTGRES_ADMIN_PASSWORD USERS_DB_PASSWORD COURSES_DB_PASSWORD \
+                ENROLLMENTS_DB_PASSWORD MONGO_ADMIN_PASSWORD NOTIFICATIONS_DB_PASSWORD AMQP_PASSWORD; do
+                printf '%s=compose-build-only\n' "$key"
+              done > "$RUNNER_TEMP/compose-build.env"
+              source=$(docker compose --env-file "$RUNNER_TEMP/compose-build.env" config --format json |
+                jq -er --arg service "$SERVICE" '.services[$service].image')
+              docker pull --platform linux/amd64 "$source"
+              docker tag "$source" "learnhub-candidate:$SERVICE"
+              ;;
+          esac
+          docker image inspect "learnhub-candidate:$SERVICE" --format 'image_id={{.Id}}' >> "$GITHUB_OUTPUT"
+
+      - name: Run service checks
+        env:
+          IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: |
+          case "$SERVICE" in
+            users|courses|enrollments) python3 -m compileall -q "services/$SERVICE" services/common ;;
+            notifications) docker run --rm --network none \
+              --mount "type=bind,src=$PWD/services/notifications/events.test.js,dst=/app/events.test.js,readonly" \
+              "$IMAGE_ID" --test /app/events.test.js ;;
+            frontend) docker run --rm --network none --entrypoint nginx "$IMAGE_ID" -t ;;
+            postgres) docker run --rm --network none --entrypoint postgres "$IMAGE_ID" --version ;;
+            mongodb) docker run --rm --network none --entrypoint mongod "$IMAGE_ID" --version ;;
+            rabbitmq) docker run --rm --network none --entrypoint rabbitmqctl "$IMAGE_ID" --version ;;
+          esac
+
+      - name: Scan the candidate with Grype
+        env:
+          IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: |
+          cd "$RUNNER_TEMP"
+          version=0.122.0
+          archive="grype_${version}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            "https://github.com/anchore/grype/releases/download/v$version/$archive" --output "$archive"
+          printf '%s  %s\n' e697e6f7224637df87e267e4318cc027feae99a8e1b80280241d32b9ee5d4920 \
+            "$archive" | sha256sum --check
+          tar -xzf "$archive" grype
+          ./grype --from docker --fail-on critical "$IMAGE_ID"
+
+      - name: Push the tested image and record its immutable digest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
+          IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: |
+          : "${AWS_ACCESS_KEY_ID:?Set the ECR publishing key}" "${AWS_SECRET_ACCESS_KEY:?Set the ECR publishing secret}"
+          [[ $(aws sts get-caller-identity --query Account --output text) == "$AWS_ACCOUNT_ID" ]]
+          registry="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          repository="$ECR_REPOSITORY_PREFIX-$SERVICE"
+          tag="sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null' EXIT
+          docker tag "$IMAGE_ID" "$registry/$repository:$tag"
+          docker push --platform linux/amd64 "$registry/$repository:$tag"
+          digest=$(aws ecr describe-images --repository-name "$repository" --image-ids "imageTag=$tag" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          jq -n --arg service "$SERVICE" --arg image "$registry/$repository@$digest" \
+            '{service:$service,image:$image}' > "$RUNNER_TEMP/image-$SERVICE.json"
+
+      - name: Upload the service digest
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: image-${{ matrix.service }}
+          path: ${{ runner.temp }}/image-${{ matrix.service }}.json
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Close the DHI session
+        if: always()
+        run: docker logout dhi.io
+
+  assemble-release:
+    name: Assemble and validate the immutable release
+    needs: [detect-changes, publish-images]
+    if: >-
+      ${{ !cancelled() && needs.detect-changes.result == 'success' &&
+      (needs.publish-images.result == 'success' || needs.publish-images.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out the matching Helm chart
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Download published service digests
+        if: needs.detect-changes.outputs.services != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/learnhub-digests
+
+      - name: Merge digests and package the chart and release
+        env:
+          BASELINE: ${{ needs.detect-changes.outputs.baseline }}
+          SERVICES: ${{ needs.detect-changes.outputs.services }}
+          BOOTSTRAP_REVISION: ${{ needs.detect-changes.outputs.bootstrap_revision }}
+        run: |
+          directory="$RUNNER_TEMP/learnhub-release"
+          mkdir -p "$directory"
+          if [[ "$BASELINE" != null ]]; then
+            printf '%s\n' "$BASELINE" > "$RUNNER_TEMP/release-baseline.json"
+          fi
+          python3 infra/ci/release.py --baseline "$RUNNER_TEMP/release-baseline.json" assemble \
+            --images "$RUNNER_TEMP/learnhub-digests" --selected "$SERVICES" \
+            --revision "$BOOTSTRAP_REVISION" --output "$directory/release.json"
+          jq '{images, bootstrap: {revision: .bootstrap_revision},
+               imagePullSecrets: {application: [], infrastructure: []}}' "$directory/release.json" \
+            > "$directory/images-prod.yaml"
+          helm lint infra/helm/learnhub -f infra/helm/learnhub/values-prod.yaml -f "$directory/images-prod.yaml"
+          package=$(helm package infra/helm/learnhub --destination "$directory")
+          mv "${package##*: }" "$directory/learnhub-chart.tgz"
+          tar -C "$directory" -czf "$directory/learnhub.tar.gz" learnhub-chart.tgz release.json
+          rm "$directory/learnhub-chart.tgz"
+
+      - name: Upload the immutable release bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-release
+          path: ${{ runner.temp }}/learnhub-release/
+          if-no-files-found: error
+          overwrite: true
+
+  deploy-dev:
+    name: Reach and deploy to DEV
+    needs: assemble-release
+    runs-on: [self-hosted, linux, x64, learnhub-dev]
+    environment: dev
+    timeout-minutes: 25
+    env:
+      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      LEARNHUB_ECR_AUTH_USER: ${{ vars.LEARNHUB_ECR_AUTH_USER }}
+    steps:
+      - name: Check out the chart and DEV deployment commands
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check DEV Kubernetes API, ingress and ECR reachability
+        run: bash infra/dev/deploy-release.sh preflight
+
+      - name: Download the release verified by CI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: learnhub-release
+          path: ${{ runner.temp }}/learnhub-release
+
+      - name: Deploy the pinned ECR images with Helm
+        run: bash infra/dev/deploy-release.sh deploy "$RUNNER_TEMP/learnhub-release/release.json"
+
+      - name: Verify DEV digests and ingress and run the smoke test
+        env:
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+        run: bash infra/dev/deploy-release.sh verify "$RUNNER_TEMP/learnhub-release/release.json"
+
+  deploy-prod:
+    name: Reach and deploy to PROD through SSM
+    if: inputs.deploy_prod
+    needs: deploy-dev
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 40
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_PROD_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_PROD_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_PROD_SESSION_TOKEN }}
+      PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
+      PROD_RELEASE_BUCKET: ${{ vars.PROD_RELEASE_BUCKET }}
+    steps:
+      - name: Check out the PROD deployment commands
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Check PROD SSM agent and deployment document reachability
+        id: preflight
+        run: |
+          : "${AWS_ACCESS_KEY_ID:?Set the approved production AWS access key}"
+          : "${AWS_SECRET_ACCESS_KEY:?Set the approved production AWS secret}"
+          bash infra/ci/deploy-prod.sh preflight
+
+      - name: Download the release tested in DEV
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: learnhub-release
+          path: ${{ runner.temp }}/learnhub-release
+
+      - name: Upload the versioned release and submit the SSM deployment
+        id: deploy
+        env:
+          PROD_DOCUMENT_VERSION: ${{ steps.preflight.outputs.document_version }}
+        run: bash infra/ci/deploy-prod.sh deploy "$RUNNER_TEMP/learnhub-release"
+
+      - name: Verify PROD deployment, ingress, liveness and catalog through SSM
+        env:
+          COMMAND_ID: ${{ steps.deploy.outputs.command_id }}
+        run: bash infra/ci/deploy-prod.sh verify "$COMMAND_ID"
