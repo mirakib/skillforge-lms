@@ -282,11 +282,12 @@ LEARNHUB_URL="$LEARNHUB_URL" python3 tests/smoke.py
 
 ### 5.5. Verify DEV from a GitHub Actions self-hosted runner
 
-Install the Linux x64 runner inside the Ubuntu WSL2 guest that hosts K3s. Use a dedicated Linux account for the runner. The job needs Git, curl, Python 3, outbound HTTPS to GitHub, and access to the DEV Traefik URL. The test uses the application over HTTP or HTTPS. Keep cluster administration in the VM's admin account.
+Install the Linux x64 runner inside the Ubuntu WSL2 guest that hosts K3s. Use a dedicated Linux account for the runner. The job needs Git, curl, Python 3, outbound HTTPS to GitHub, and access to the DEV Traefik URL. Keep cluster administration in the VM's admin account.
 
-From the Ubuntu administrator shell, create the account once and switch to it.
+On Ubuntu 26.04, install `libicu78` if the runner's ICU dependency is missing. From the Ubuntu administrator shell, create the account once and switch to it.
 
 ```bash
+sudo apt-get install -y --no-install-recommends libicu78
 sudo adduser --disabled-password --gecos '' learnhub-runner
 sudo -iu learnhub-runner
 ```
@@ -325,7 +326,7 @@ cd /home/learnhub-runner/actions-runner
 exit
 ```
 
-In GitHub, confirm `learnhub-dev-wsl` is **Idle** and carries the `learnhub-dev` label. Under **Settings → Environments**, create `dev`, restrict deployments to `main`, and add `LEARNHUB_URL` as a variable and `DEMO_PASSWORD` as a secret. Use the URL printed by the DEV deploy script and the password used to seed the DEV demo accounts. If the runner cannot reach the URL, check `learnhub-dev` for a ready frontend and ingress, then try the Traefik health URL from inside Ubuntu. Update the variable if the WSL IP changes. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+In GitHub, confirm `learnhub-dev-wsl` is **Idle** and carries the `learnhub-dev` label. Under **Settings → Environments**, create `dev`, restrict deployments to `main`, and add `LEARNHUB_URL` as a variable and `DEMO_PASSWORD` as a secret. Use the password that seeded the DEV demo accounts. For the default ingress on the same WSL guest, use `http://127.0.0.1` once its `/health/live` endpoint works from the runner account. For a custom ingress, use the URL printed by the DEV deploy script and verify it from inside Ubuntu. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
 After [the workflow](../.github/workflows/verify-dev.yml) reaches `main`, run **Actions → Verify LearnHub DEV → Run workflow**. The job exercises the deployed DEV app and creates smoke-test records. To install or upgrade the DEV app, follow [Deploy and verify](#5-deploy-and-verify).
 
