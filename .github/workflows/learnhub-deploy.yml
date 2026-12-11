@@ -49,14 +49,13 @@ jobs:
         run: |
           previous=$(gh run list --workflow learnhub-deploy.yml --branch main --status success \
             --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          verified_artifact=
           if [[ -n "$previous" ]]; then
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous/artifacts" --paginate \
-              --jq '.artifacts[] | select(.name=="learnhub-release" and .expired==false) | .id' |
-              grep -q .; then
-              gh run download "$previous" --name learnhub-release --dir "$RUNNER_TEMP/learnhub-baseline"
-            else
-              echo 'The previous release artifact expired. This run will rebuild all images.'
-            fi
+            verified_artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous/artifacts" --paginate \
+              --jq '.artifacts[] | select(.name=="learnhub-dev-verified" and .expired==false) | .id')
+          fi
+          if [[ -n "$verified_artifact" ]]; then
+            gh run download "$previous" --name learnhub-dev-verified --dir "$RUNNER_TEMP/learnhub-baseline"
           elif [[ -n "$BOOTSTRAP_RUN_ID" ]]; then
             [[ "$BOOTSTRAP_RUN_ID" =~ ^[0-9]+$ ]]
             origin=$(gh run view "$BOOTSTRAP_RUN_ID" --json conclusion,headBranch,headSha,workflowName)
@@ -248,6 +247,7 @@ jobs:
   deploy-dev:
     name: Reach and deploy to DEV
     needs: assemble-release
+    if: ${{ !cancelled() && needs.assemble-release.result == 'success' }}
     runs-on: [self-hosted, linux, x64, learnhub-dev]
     environment: dev
     timeout-minutes: 25
@@ -279,9 +279,17 @@ jobs:
           DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
         run: bash infra/dev/deploy-release.sh verify "$RUNNER_TEMP/learnhub-release/release.json"
 
+      - name: Record the DEV-verified release
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-dev-verified
+          path: ${{ runner.temp }}/learnhub-release/release.json
+          if-no-files-found: error
+          overwrite: true
+
   deploy-prod:
     name: Reach and deploy to PROD through SSM
-    if: inputs.deploy_prod
+    if: ${{ !cancelled() && inputs.deploy_prod && needs.deploy-dev.result == 'success' }}
     needs: deploy-dev
     runs-on: ubuntu-24.04
     environment: production
