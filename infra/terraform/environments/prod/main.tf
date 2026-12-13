@@ -16,7 +16,6 @@ module "network" {
   }
 
   prefix            = local.prefix
-  tags              = module.naming.tags
   vpc_cidr          = var.network.vpc_cidr
   subnet_cidr       = cidrsubnet(var.network.vpc_cidr, var.network.subnet_new_bits, var.network.subnet_number)
   availability_zone = var.network.availability_zone

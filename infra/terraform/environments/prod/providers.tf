@@ -11,8 +11,8 @@ provider "aws" {
   }
 }
 
-# The Academy policy checks the existing group's Owner when authorizing rule changes.
-# Manage rule tags separately because a new rule has no existing Owner tag.
+# The Academy policy checks the parent security group's Owner tag.
+# Use this alias for rules so they are created without the provider's default tags.
 provider "aws" {
   alias               = "security_group_rules"
   region              = var.aws_region
