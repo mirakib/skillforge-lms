@@ -10,7 +10,7 @@ resource "aws_s3_bucket" "project" {
   for_each = local.project_buckets
 
   bucket        = each.value
-  force_destroy = false
+  force_destroy = true
   tags          = { Name = each.value }
 }
 
@@ -35,9 +35,10 @@ resource "aws_s3_bucket_ownership_controls" "project" {
 }
 
 resource "aws_s3_bucket_versioning" "project" {
-  for_each = aws_s3_bucket.project
+  # Run Command retrieves the release bundle by its S3 object version ID.
+  for_each = var.create_deployment_document ? toset(["releases"]) : toset([])
 
-  bucket = each.value.id
+  bucket = aws_s3_bucket.project[each.key].id
 
   versioning_configuration {
     status = "Enabled"

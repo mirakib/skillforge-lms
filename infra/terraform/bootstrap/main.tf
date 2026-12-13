@@ -3,8 +3,9 @@ locals {
 }
 
 resource "aws_s3_bucket" "state" {
+  # Destroy PROD first so its Terraform state is available throughout teardown.
   bucket        = local.state_bucket_name
-  force_destroy = false
+  force_destroy = true
   tags          = { Name = local.state_bucket_name }
 }
 
@@ -21,14 +22,6 @@ resource "aws_s3_bucket_ownership_controls" "state" {
 
   rule {
     object_ownership = "BucketOwnerEnforced"
-  }
-}
-
-resource "aws_s3_bucket_versioning" "state" {
-  bucket = aws_s3_bucket.state.id
-
-  versioning_configuration {
-    status = "Enabled"
   }
 }
 

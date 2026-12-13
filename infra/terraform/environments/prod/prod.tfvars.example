@@ -2,8 +2,8 @@ aws_account_id         = "REPLACE_WITH_ASSIGNED_ACCOUNT_ID"
 aws_region             = "ap-southeast-1"
 operator_principal_arn = "arn:aws:iam::REPLACE_WITH_ASSIGNED_ACCOUNT_ID:user/REPLACE_WITH_YOUR_IAM_USER"
 
-# Set false to deploy over Session Manager without a custom Run Command document.
-# create_deployment_document = false
+# Use Session Manager. Enable the custom Run Command path only with Academy approval.
+create_deployment_document = false
 
 network = {
   availability_zone = "ap-southeast-1a" # Confirm t3a.medium is offered in the assigned account's AZ.

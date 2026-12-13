@@ -432,7 +432,7 @@ retained their identities and remained bound.
 #### W2-S2-T1 · Provision the approved AWS network, registry, and K3s instance with Terraform
 
 - **Goal.** Create the PROD footprint from code
-- **Approach.** Use Singapore, tagged resources, one t3a.medium, and up to 30 GB of gp3. Configure the assigned network range, required names, IAM boundaries, and remote state within the approved AWS services. [Terraform provisioning guide](../infra/terraform/README.md)
+- **Approach.** Use Singapore, tagged resources, one t3a.medium, and up to 30 GB of gp3. Configure the assigned network range, required names, IAM boundaries, and remote state within the approved AWS services. [Terraform provisioning guide](../infra/terraform/run-instruction.md)
 - **Done when**
   - Terraform creates only approved resources with required names and tags
   - Access uses scoped roles and the approved administration path

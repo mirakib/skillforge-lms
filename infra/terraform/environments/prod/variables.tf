@@ -95,9 +95,9 @@ variable "operator_principal_arn" {
 
 variable "create_deployment_document" {
   type        = bool
-  default     = true
+  default     = false
   nullable    = false
-  description = "Create the custom SSM Run Command document and its deployment permissions. Set false to deploy through Session Manager."
+  description = "Enable the custom SSM Run Command path after Academy approval for document management and version-specific S3 reads. The default uses Session Manager."
 }
 
 variable "github" {

@@ -3,6 +3,14 @@
 .env.*
 !.env.example
 .local/
+.aws/
+agent.md
+AGENTS.md
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
 node_modules/
 dist/
 __pycache__/

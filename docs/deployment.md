@@ -418,7 +418,7 @@ After adoption, use `bash infra/dev/deploy.sh` for upgrades. The script reuses t
 
 ## PROD deployment
 
-Provision AWS Singapore and bootstrap the node from the [Terraform guide](../infra/terraform/README.md). Cloud-init installs K3s and Helm and prepares `learnhub-prod` and the EBS-backed retaining StorageClass.
+Provision AWS Singapore and bootstrap the node from the [Terraform guide](../infra/terraform/run-instruction.md). Cloud-init installs K3s and Helm and prepares `learnhub-prod` and the EBS-backed retaining StorageClass.
 
 With `create_deployment_document = false`, use Session Manager to install the shared chart with [PROD values](../infra/helm/learnhub/values-prod.yaml). Supply the eight approved private ECR image digests and create the application Secrets in `learnhub-prod` from Parameter Store. The EC2 bootstrap configures ECR authentication on the node. For the optional SSM Run Command deployment, the Academy must authorize the custom document and version-specific reads of the S3 release bundle.
 
