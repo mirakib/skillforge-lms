@@ -1,0 +1,132 @@
+name: LearnHub container publishing
+
+on:
+  workflow_call:
+    inputs:
+      services:
+        required: true
+        type: string
+      baseline:
+        required: true
+        type: string
+      scans:
+        required: true
+        type: string
+      source_findings:
+        required: true
+        type: string
+      approved:
+        required: true
+        type: string
+    secrets:
+      dhi_token:
+        required: true
+      aws_key:
+        required: true
+      aws_secret:
+        required: true
+    outputs:
+      published:
+        value: ${{ jobs.publish.outputs.published }}
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      SERVICES: ${{ inputs.services }}
+      BASELINE: ${{ inputs.baseline }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+    outputs:
+      published: ${{ steps.gate.outputs.publish }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Recover any images already published for this commit
+        if: inputs.services != '[]'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
+        run: bash infra/ci/container.sh prepare
+
+      - name: Build and test selected images and generate SBOMs
+        env:
+          DHI_USERNAME: ${{ vars.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.dhi_token }}
+        run: bash infra/ci/container.sh build
+
+      - name: Scan all release images if requested
+        if: fromJSON(inputs.scans).image
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
+        run: bash infra/ci/container.sh scan
+
+      - name: Check whether critical findings need your decision
+        id: gate
+        env:
+          SOURCE_FINDINGS: ${{ inputs.source_findings }}
+          APPROVED: ${{ inputs.approved }}
+          SCANS: ${{ inputs.scans }}
+        run: |
+          work="$RUNNER_TEMP/learnhub-containers"
+          image_findings=$(find "$work" -maxdepth 1 -name 'findings-*.json' -exec cat {} + | jq -cs 'add // []')
+          all_findings=$(jq -cn --argjson source "$SOURCE_FINDINGS" --argjson image "$image_findings" \
+            '($source + $image) | unique')
+          new_findings=$(jq -cn --argjson findings "$all_findings" --argjson approved "$APPROVED" \
+            '$findings - $approved')
+          if [[ "$new_findings" == '[]' ]]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            jq -n --arg commit "$GITHUB_SHA" --argjson scans "$SCANS" --argjson findings "$all_findings" \
+              '{source_commit:$commit, scans:$scans, findings:$findings}' > "$work/review.json"
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            printf '### ECR publishing held\n\n%s unapproved findings. Open the learnhub-review artifact, then run this workflow from main with Proceed or Abort and review run ID %s.\n' \
+              "$(jq length <<< "$new_findings")" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save the review record
+        if: steps.gate.outputs.publish == 'false'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-review-${{ github.sha }}
+          path: ${{ runner.temp }}/learnhub-containers/review.json
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Record the hold on the source commit
+        if: steps.gate.outputs.publish == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=pending -f context=learnhub/ecr-security-review \
+            -f description="Review critical findings in run $GITHUB_RUN_ID" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+
+      - name: Push tested images to ECR
+        if: steps.gate.outputs.publish == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
+        run: bash infra/ci/container.sh push
+
+      - name: Save image metadata and SBOMs
+        if: steps.gate.outputs.publish == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-published-images
+          path: |
+            ${{ runner.temp }}/learnhub-containers/digests
+            ${{ runner.temp }}/learnhub-containers/sbom
+            ${{ runner.temp }}/learnhub-containers/no-new-images.json
+          if-no-files-found: error
+          overwrite: true

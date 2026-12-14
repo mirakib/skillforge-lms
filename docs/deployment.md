@@ -280,7 +280,7 @@ LEARNHUB_URL="$LEARNHUB_URL" python3 tests/smoke.py
 | Instructor | `instructor@learnhub.example.com` |
 | Student | `student@learnhub.example.com` |
 
-### 5.5. Verify DEV from a GitHub Actions self-hosted runner
+### 5.5. WSL2 runner setup for deployment verification
 
 Install the Linux x64 runner inside the Ubuntu WSL2 guest that hosts K3s. Use a dedicated Linux account for the runner. The job needs Git, curl, Python 3, outbound HTTPS to GitHub, and access to the DEV Traefik URL. Keep cluster administration in the VM's admin account.
 
@@ -328,23 +328,17 @@ exit
 
 In GitHub, confirm `learnhub-dev-wsl` is **Idle** and carries the `learnhub-dev` label. Under **Settings → Environments**, create `dev`, restrict deployments to `main`, and add `LEARNHUB_URL` as a variable and `DEMO_PASSWORD` as a secret. Use the password that seeded the DEV demo accounts. For the default ingress on the same WSL guest, use `http://127.0.0.1` once its `/health/live` endpoint works from the runner account. For a custom ingress, use the URL printed by the DEV deploy script and verify it from inside Ubuntu. [GitHub environment settings](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
-After [the workflow](../.github/workflows/verify-dev.yml) reaches `main`, run **Actions → Verify LearnHub DEV → Run workflow**. The job exercises the deployed DEV app and creates smoke-test records. To install or upgrade the DEV app, follow [Deploy and verify](#5-deploy-and-verify).
+Use the [local deployment and smoke steps](#5-deploy-and-verify) to test the running DEV app.
 
-### 5.6. Deploy ECR releases from GitHub Actions
+### 5.6. Build, test and publish ECR releases
 
-Run [Deploy LearnHub](../.github/workflows/learnhub-deploy.yml) manually from `main`. It selects images with source changes or a saved digest that is missing from ECR, builds or pulls and scans the selected images, and carries forward the verified digests for the rest. When ECR repositories are recreated empty, the next run republishes all eight images. For the first release, `LEARNHUB_BOOTSTRAP_RUN_ID` can point to a successful run of the retired ECR publisher on `main`. Without an available baseline the workflow builds or pulls all eight images. A Critical finding fails the affected image job.
+Run [LearnHub CI and ECR publish](../.github/workflows/pipeline.yml) manually from main or merge a change to main. Feature-branch pushes and pull requests targeting main run service checks. The publisher uses the existing AWS account and region variables, ECR publishing secrets, and Docker Hardened Images username and token.
 
-The DEV job checks the K3s API, ingress and ECR before Helm runs. Any HTTP status can establish transport reachability for an empty ingress. After Helm, the job verifies all eight image references and runs the instructor-to-student smoke test. The runner uses the existing DEV demo password.
+The first publish selects all eight images. Later runs select changed images and any images whose saved digest is missing from ECR. A successful publish records a source tag, all eight verified ECR digests in release.json, and the CycloneDX SBOMs in the learnhub-published-release artifact.
 
-Prepare the DEV runner once from the Ubuntu admin account.
+Dependency, source, secret and image vulnerability scans are optional in a manual run. If a selected scan finds an issue that requires review, publishing is held before any upload to ECR. Open the review artifact from that run. As the repository owner, run the workflow again from main with mode proceed or abort, the review run ID, and a reason. Proceed repeats the selected scans on the same source commit. Additional findings require a new decision. Abort records the decision and ends the run. If main moves, start a fresh scan of the new commit.
 
-- Apply [runner-access.yaml](../infra/dev/runner-access.yaml). Store the `learnhub-deploy-token` ServiceAccount token and its CA in a kubeconfig for `https://127.0.0.1:6443`. Place it at `~learnhub-runner/.kube/learnhub-dev`, owned by `learnhub-runner` with mode `0600`. Keep the kubeconfig in the guest.
-- Install [ecr-pull-password.sh](../infra/dev/ecr-pull-password.sh) as the root-owned executable `/usr/local/sbin/learnhub-dev-ecr-password`. Use `visudo` to allow `learnhub-runner` to call that exact executable with no arguments as the local AWS operator account. Set `LEARNHUB_ECR_AUTH_USER` in the GitHub `dev` environment to that Ubuntu username. The helper restricts the assumed AWS session to pulls from the project's ECR repositories.
-- Keep `LEARNHUB_URL` and `DEMO_PASSWORD` configured in the `dev` environment. Prepare the DEV namespace and application Secrets with the [initial install](#51-install-or-upgrade-dev).
-
-Select **Promote the DEV-verified release to PROD through SSM** when the approved release should go to both environments. The `production` environment must be restricted to `main`. Configure `PROD_INSTANCE_ID` and `PROD_RELEASE_BUCKET` from the Terraform deployment. Supply the approved operator credentials as environment secrets `AWS_PROD_ACCESS_KEY_ID` and `AWS_PROD_SECRET_ACCESS_KEY`, plus `AWS_PROD_SESSION_TOKEN` for temporary credentials.
-
-Before staging a PROD bundle, the job requires an online SSM agent and an available version of the project deployment document. The command reads the versioned S3 bundle, verifies its checksum, installs the DEV-tested digests, and checks the UI, liveness, and catalog from the node. With `create_deployment_document = false`, use the manual Session Manager path in [PROD deployment](#prod-deployment).
+Use the release manifest for deployment through the approved DEV or PROD access path. [PROD deployment](#prod-deployment)
 
 ## 6. Stop and restart
 

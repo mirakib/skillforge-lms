@@ -104,7 +104,7 @@ The same-origin API uses HTTP/JSON, bearer authentication on protected routes an
 
 ## 11. Infrastructure and Deployment Architecture
 
-**Local DEV.** The Compose baseline uses the tracked Dockerfiles and local `.env` settings. The Checkpoint 2 DEV environment runs single-node K3s in Ubuntu WSL2 with bundled Traefik and ServiceLB. `infra/dev/bootstrap-k3s.sh` prepares K3s. `infra/dev/deploy.sh` imports local images and installs the chart for a local-build deployment. The GitHub Actions release path deploys ECR digests through the self-hosted WSL2 runner. [Local startup](../README.md) · [DEV deployment guide](deployment.md#5-deploy-and-verify)
+**Local DEV.** The Compose baseline uses the tracked Dockerfiles and local `.env` settings. The Checkpoint 2 DEV environment runs single-node K3s in Ubuntu WSL2 with bundled Traefik and ServiceLB. `infra/dev/bootstrap-k3s.sh` prepares K3s. `infra/dev/deploy.sh` imports local images and installs the chart for a local-build deployment. The GitHub Actions release path supplies pinned ECR digests for DEV deployment. [Local startup](../README.md) · [DEV deployment guide](deployment.md#5-deploy-and-verify)
 
 **Shared Helm chart.** The chart renders five Deployments for the frontend and four APIs, three StatefulSets for PostgreSQL, MongoDB and RabbitMQ, and a PostgreSQL bootstrap Job for a fresh install. The API and data Services stay inside the cluster. The frontend Ingress, image references, resource settings and storage class are configurable. Each stateful workload uses a persistent volume claim. [Chart](../infra/helm/learnhub/Chart.yaml) · [DEV values](../infra/helm/learnhub/values-dev.yaml) · [PROD values](../infra/helm/learnhub/values-prod.yaml)
 
@@ -118,9 +118,9 @@ Keep application source in `services/`, build each image from the repository roo
 
 ## 13. CI/CD and Release Management
 
-**Implemented DEV release path.** The manually dispatched release workflow selects images with source changes or saved digests missing from ECR. It applies service-specific checks and a Grype scan before publishing the selected images and uses the verified digests for the rest. The release manifest covers all eight images. The WSL2 runner checks DEV reachability, deploys through Helm, verifies the digests, and runs the learner smoke test. The WSL2 guest must be running to accept the job. [Release workflow](../.github/workflows/learnhub-deploy.yml) · [DEV digest deployment](https://github.com/mirakib/skillforge-lms/actions/runs/48725464350)
+**ECR release path.** The release workflow selects changed images and saved digests missing from ECR. It runs service checks, generates SBOMs and verifies all eight image digests before recording a release. Security scans can be enabled for a manual run. Critical findings hold publishing for the repository owner’s decision. DEV deployment and verification use the published release manifest. [Release workflow](../.github/workflows/pipeline.yml) · [Checkpoint 2 DEV digest deployment](https://github.com/mirakib/skillforge-lms/actions/runs/48725464350)
 
-**Verified PROD release path.** For Checkpoint 2, an operator installed the DEV-verified release through Session Manager and verified the same eight image digests in PROD. Terraform defaults to this manual path. The optional GitHub Actions PROD job still expects a custom SSM document. Automatic PROD promotion and rollback verification are Checkpoint 3 work. [PROD deployment #660779](https://redmine.bjitgroup.com/issues/660779) · [ADR-0006](adr/0006-ci-aws-access.md)
+**Verified PROD release path.** For Checkpoint 2, an operator installed the DEV-verified release through Session Manager and verified the same eight image digests in PROD. Terraform defaults to this manual path. Automatic PROD promotion and rollback verification are Checkpoint 3 work. [PROD deployment #660779](https://redmine.bjitgroup.com/issues/660779) · [ADR-0006](adr/0006-ci-aws-access.md)
 
 ## 14. Testing and Quality Assurance
 
