@@ -27,7 +27,7 @@ env:
 
 jobs:
   detect-changes:
-    name: Detect changed services
+    name: Select images to publish
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -71,8 +71,15 @@ jobs:
 
       - name: Select build jobs and PostgreSQL bootstrap revision
         id: detect
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
         run: |
-          report=$(python3 infra/ci/release.py --baseline "$RUNNER_TEMP/learnhub-baseline/release.json" detect)
+          baseline="$RUNNER_TEMP/learnhub-baseline/release.json"
+          if [[ -f "$baseline" ]]; then
+            : "${AWS_ACCESS_KEY_ID:?Set the ECR publishing key}" "${AWS_SECRET_ACCESS_KEY:?Set the ECR publishing secret}"
+          fi
+          report=$(python3 infra/ci/release.py --baseline "$baseline" detect)
           services=$(jq -c .services <<< "$report")
           revision=$(jq -r .previous_revision <<< "$report")
           if [[ $(jq -r .rotate_bootstrap <<< "$report") == true ]]; then
@@ -80,6 +87,7 @@ jobs:
           fi
           printf 'services=%s\nbaseline=%s\nbootstrap_revision=%s\n' \
             "$services" "$(jq -c .baseline <<< "$report")" "$revision" >> "$GITHUB_OUTPUT"
+          printf 'Missing baseline digests  %s\n' "$(jq -c .missing_images <<< "$report")"
           printf 'Selected images  %s\n' "$services"
 
   publish-images:

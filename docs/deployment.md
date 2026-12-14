@@ -332,7 +332,7 @@ After [the workflow](../.github/workflows/verify-dev.yml) reaches `main`, run **
 
 ### 5.6. Deploy ECR releases from GitHub Actions
 
-Run [Deploy LearnHub](../.github/workflows/learnhub-deploy.yml) manually from `main`. It selects images using the diff from the last successful release, builds and scans the selected images, and carries the other ECR digests forward. For the first release, `LEARNHUB_BOOTSTRAP_RUN_ID` can point to a successful run of the retired ECR publisher on `main`. Without an available baseline the workflow builds all eight images. A Critical finding fails the affected image job.
+Run [Deploy LearnHub](../.github/workflows/learnhub-deploy.yml) manually from `main`. It selects images with source changes or a saved digest that is missing from ECR, builds or pulls and scans the selected images, and carries forward the verified digests for the rest. When ECR repositories are recreated empty, the next run republishes all eight images. For the first release, `LEARNHUB_BOOTSTRAP_RUN_ID` can point to a successful run of the retired ECR publisher on `main`. Without an available baseline the workflow builds or pulls all eight images. A Critical finding fails the affected image job.
 
 The DEV job checks the K3s API, ingress and ECR before Helm runs. Any HTTP status can establish transport reachability for an empty ingress. After Helm, the job verifies all eight image references and runs the instructor-to-student smoke test. The runner uses the existing DEV demo password.
 
