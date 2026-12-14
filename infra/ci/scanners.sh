@@ -11,15 +11,20 @@ case "$tool" in
     ;;
   gitleaks)
     owner=gitleaks
-    version=8.30.1
+    version=8.30.0
     archive="gitleaks_${version}_linux_x64.tar.gz"
-    checksum=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3f2470eb
+    checksum=79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e
     ;;
   *)
     printf 'Unknown scanner %s\n' "$tool" >&2
     exit 1
     ;;
 esac
+
+if [[ ! "$checksum" =~ ^[0-9a-f]{64}$ ]]; then
+  printf 'Invalid pinned SHA-256 for %s %s. Expected 64 hexadecimal characters.\n' "$tool" "$version" >&2
+  exit 1
+fi
 
 mkdir -p "$RUNNER_TEMP/bin"
 archive_path="$RUNNER_TEMP/$archive"
