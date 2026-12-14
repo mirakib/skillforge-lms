@@ -1,4 +1,4 @@
-name: LearnHub service tests
+name: LearnHub Service Checks
 
 on:
   workflow_call:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: Test ${{ matrix.service }}
+    name: Test Service (${{ matrix.service }})
     if: inputs.services != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -23,16 +23,18 @@ jobs:
     env:
       SERVICE: ${{ matrix.service }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check Out Service Source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - name: Set Up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: matrix.service == 'frontend' || matrix.service == 'notifications'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: services/${{ matrix.service }}/package-lock.json
-      - name: Run service validation
+      - name: Run Service Checks
         run: |
           case "$SERVICE" in
             users|courses|enrollments)

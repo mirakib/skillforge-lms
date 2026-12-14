@@ -1,4 +1,4 @@
-name: LearnHub CI and ECR publish
+name: LearnHub CI and ECR Publishing
 
 on:
   push:
@@ -8,30 +8,30 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Build or decide a held release
+        description: Build or Review a Held Release
         type: choice
         options: [build, proceed, abort]
         default: build
       review_run:
-        description: Run ID from the review summary for Proceed or Abort
+        description: Review Run ID for Proceed or Abort
         type: string
       review_reason:
-        description: Reason for proceeding or aborting
+        description: Reason for Proceeding or Aborting
         type: string
       dependency_scan:
-        description: Scan dependencies
+        description: Scan Dependencies
         type: boolean
         default: false
       source_scan:
-        description: Scan application source
+        description: Scan Application Source
         type: boolean
         default: false
       secret_scan:
-        description: Scan for secrets with Gitleaks
+        description: Scan for Secrets with Gitleaks
         type: boolean
         default: false
       image_scan:
-        description: Scan container images
+        description: Scan Container Images
         type: boolean
         default: false
 
@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   plan:
-    name: Plan checks and image publishing
+    name: Plan CI Run
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     outputs:
@@ -59,11 +59,12 @@ jobs:
       baseline_run: ${{ steps.plan.outputs.baseline_run }}
       revision: ${{ steps.plan.outputs.revision }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check Out Source and Release History
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Select work and check any review decision
+      - name: Select Services and Validate Review Decision
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +83,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID || '' }}
           AWS_SECRET_ACCESS_KEY: ${{ github.ref == 'refs/heads/main' && secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY || '' }}
         run: bash infra/ci/pipeline-plan.sh
-      - name: Save owner decision
+      - name: Record Owner Decision
         if: steps.plan.outputs.decision_artifact == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -92,14 +93,14 @@ jobs:
           overwrite: true
 
   tests:
-    name: Run affected service checks
+    name: Service Checks
     needs: plan
     uses: ./.github/workflows/service-ci.yml
     with:
       services: ${{ needs.plan.outputs.checks }}
 
   security:
-    name: Run selected security checks
+    name: Optional Source Security Scans
     needs: plan
     if: inputs.mode != 'abort'
     uses: ./.github/workflows/security.yml
@@ -109,7 +110,7 @@ jobs:
       secret_scan: ${{ fromJSON(needs.plan.outputs.scans).secret }}
 
   containers:
-    name: Build, verify and publish container images
+    name: Container Build and Publish
     needs: [plan, tests, security]
     if: >-
       ${{ !cancelled() && needs.plan.outputs.publish == 'true' &&
@@ -131,7 +132,7 @@ jobs:
       aws_secret: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
 
   release:
-    name: Verify and record the ECR release
+    name: Release Verification
     needs: [plan, containers]
     if: needs.containers.result == 'success' && needs.containers.outputs.published == 'true'
     permissions:

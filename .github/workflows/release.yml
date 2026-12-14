@@ -1,4 +1,4 @@
-name: LearnHub ECR release
+name: LearnHub ECR Release
 
 on:
   workflow_call:
@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   release:
+    name: Verify and Tag Release
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -34,14 +35,16 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION }}
       RELEASE_TAG: release-${{ github.run_number }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check Out Release Source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+      - name: Download Published Digests and SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
         with:
           name: learnhub-published-images
           path: ${{ runner.temp }}/learnhub-images
-      - name: Restore SBOMs for reused digests
+      - name: Restore SBOMs for Reused Images
         if: inputs.baseline_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,7 +52,7 @@ jobs:
         run: |
           gh run download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --name learnhub-published-release \
             --dir "$RUNNER_TEMP/learnhub-previous"
-      - name: Assemble and verify every digest in ECR
+      - name: Verify All Eight ECR Digests
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
@@ -76,7 +79,7 @@ jobs:
           jq --arg tag "$RELEASE_TAG" '. + {release_tag:$tag}' "$directory/release.json" > "$directory/tagged.json"
           mv "$directory/tagged.json" "$directory/release.json"
 
-      - name: Create an immutable source release reference
+      - name: Tag the Source Commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -85,15 +88,16 @@ jobs:
             -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null; then
             [[ $(gh api "$ref" --jq .object.sha) == "$GITHUB_SHA" ]]
           fi
-          printf '### ECR release %s\n\nVerified all eight image digests. The release artifact contains the manifest and SBOMs.\n' \
+          printf '### ECR Release %s\n\nVerified all eight image digests. The release artifact contains the manifest and SBOMs.\n' \
             "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - name: Save the Release Manifest and SBOMs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: learnhub-published-release
           path: ${{ runner.temp }}/learnhub-release/
           if-no-files-found: error
           overwrite: true
-      - name: Record successful publication on the source commit
+      - name: Mark the Source Commit as Published
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

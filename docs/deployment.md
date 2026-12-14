@@ -332,7 +332,7 @@ Use the [local deployment and smoke steps](#5-deploy-and-verify) to test the run
 
 ### 5.6. Build, test and publish ECR releases
 
-Run [LearnHub CI and ECR publish](../.github/workflows/pipeline.yml) manually from main or merge a change to main. Feature-branch pushes and pull requests targeting main run service checks. The publisher uses the existing AWS account and region variables, ECR publishing secrets, and Docker Hardened Images username and token.
+Run [LearnHub CI and ECR Publishing](../.github/workflows/pipeline.yml) manually from main or merge a change to main. Feature-branch pushes and pull requests targeting main run service checks. The publisher uses the existing AWS account and region variables, ECR publishing secrets, and Docker Hardened Images username and token.
 
 The first publish selects all eight images. Later runs select changed images and any images whose saved digest is missing from ECR. A successful publish records a source tag, all eight verified ECR digests in release.json, and the CycloneDX SBOMs in the learnhub-published-release artifact.
 

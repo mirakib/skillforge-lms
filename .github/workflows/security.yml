@@ -1,4 +1,4 @@
-name: LearnHub source security
+name: LearnHub Source Security
 
 on:
   workflow_call:
@@ -21,18 +21,20 @@ permissions:
 
 jobs:
   scan:
+    name: Scan Code, Dependencies and Git History
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
       findings: ${{ steps.summary.outputs.findings }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check Out Source and Git History
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         if: inputs.dependency_scan || inputs.source_scan || inputs.secret_scan
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Scan dependencies with Trivy
+      - name: Scan Dependencies with Trivy
         if: inputs.dependency_scan
         run: |
           bash infra/ci/scanners.sh trivy
@@ -42,7 +44,7 @@ jobs:
             ["dependency", $file, .VulnerabilityID, .PkgName, .InstalledVersion]]' \
             "$RUNNER_TEMP/dependency.json" > "$RUNNER_TEMP/findings-dependency.json"
 
-      - name: Scan source with Semgrep
+      - name: Scan Application Code with Semgrep
         if: inputs.source_scan
         run: |
           pipx run --spec semgrep==1.189.0 semgrep scan --config p/security-audit \
@@ -51,7 +53,7 @@ jobs:
             ["source", .check_id, .path, (.start.line | tostring)]]' \
             "$RUNNER_TEMP/source.json" > "$RUNNER_TEMP/findings-source.json"
 
-      - name: Scan Git history with Gitleaks
+      - name: Scan Git History with Gitleaks
         if: inputs.secret_scan
         run: |
           bash infra/ci/scanners.sh gitleaks
@@ -65,7 +67,7 @@ jobs:
             exit "$status"
           fi
 
-      - name: Record review findings
+      - name: Collect Findings for Review
         id: summary
         run: |
           findings=$(find "$RUNNER_TEMP" -maxdepth 1 -name 'findings-*.json' -exec cat {} + |
