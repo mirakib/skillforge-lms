@@ -1,4 +1,4 @@
-name: LearnHub container publishing
+name: LearnHub Container Build and Publish
 
 on:
   workflow_call:
@@ -35,6 +35,7 @@ permissions:
 
 jobs:
   publish:
+    name: Build, Test and Publish to ECR
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -45,31 +46,32 @@ jobs:
     outputs:
       published: ${{ steps.gate.outputs.publish }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check Out Release Source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
-      - name: Recover any images already published for this commit
+      - name: Reuse Images Published for This Commit
         if: inputs.services != '[]'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
         run: bash infra/ci/container.sh prepare
 
-      - name: Build and test selected images and generate SBOMs
+      - name: Build and Test Images and Generate SBOMs
         env:
           DHI_USERNAME: ${{ vars.DHI_USERNAME }}
           DHI_TOKEN: ${{ secrets.dhi_token }}
         run: bash infra/ci/container.sh build
 
-      - name: Scan all release images if requested
+      - name: Scan Release Images with Trivy
         if: fromJSON(inputs.scans).image
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
         run: bash infra/ci/container.sh scan
 
-      - name: Check whether critical findings need your decision
+      - name: Check Whether Publishing Needs Approval
         id: gate
         env:
           SOURCE_FINDINGS: ${{ inputs.source_findings }}
@@ -88,11 +90,11 @@ jobs:
             jq -n --arg commit "$GITHUB_SHA" --argjson scans "$SCANS" --argjson findings "$all_findings" \
               '{source_commit:$commit, scans:$scans, findings:$findings}' > "$work/review.json"
             echo 'publish=false' >> "$GITHUB_OUTPUT"
-            printf '### ECR publishing held\n\n%s unapproved findings. Open the learnhub-review artifact, then run this workflow from main with Proceed or Abort and review run ID %s.\n' \
+            printf '### ECR Publishing Held\n\n%s unapproved findings. Open the learnhub-review artifact, then run this workflow from main with Proceed or Abort and review run ID %s.\n' \
               "$(jq length <<< "$new_findings")" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Save the review record
+      - name: Save Findings for Owner Review
         if: steps.gate.outputs.publish == 'false'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -102,7 +104,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Record the hold on the source commit
+      - name: Mark the Source Commit as Held
         if: steps.gate.outputs.publish == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -112,14 +114,14 @@ jobs:
             -f description="Review critical findings in run $GITHUB_RUN_ID" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
 
-      - name: Push tested images to ECR
+      - name: Push Verified Images to ECR
         if: steps.gate.outputs.publish == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
         run: bash infra/ci/container.sh push
 
-      - name: Save image metadata and SBOMs
+      - name: Save Published Digests and SBOMs
         if: steps.gate.outputs.publish == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
