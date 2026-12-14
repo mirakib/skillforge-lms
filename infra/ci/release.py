@@ -91,11 +91,12 @@ def missing_ecr_images(base, selected):
             "--no-cli-pager",
         ]
         response = json.loads(subprocess.check_output(command, text=True, timeout=30))
-        digests = [image["imageId"]["imageDigest"] for image in response.get("images", [])]
+        # ECR can return one row per tag for the same requested digest.
+        digests = {image["imageId"]["imageDigest"] for image in response.get("images", [])}
         failures = [failure["failureCode"] for failure in response.get("failures", [])]
         if failures == ["ImageNotFound"] and not digests:
             missing.append(service)
-        elif failures or digests != [digest]:
+        elif failures or digests != {digest}:
             detail = ", ".join(failures) or "unexpected image response"
             raise ValueError(f"Unable to verify {repository}@{digest} in ECR: {detail}")
     return missing
