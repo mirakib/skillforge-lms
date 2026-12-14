@@ -1,0 +1,103 @@
+name: LearnHub ECR release
+
+on:
+  workflow_call:
+    inputs:
+      services:
+        required: true
+        type: string
+      baseline:
+        required: true
+        type: string
+      baseline_run:
+        type: string
+      revision:
+        required: true
+        type: string
+    secrets:
+      aws_key:
+        required: true
+      aws_secret:
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+  statuses: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      RELEASE_TAG: release-${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+        with:
+          name: learnhub-published-images
+          path: ${{ runner.temp }}/learnhub-images
+      - name: Restore SBOMs for reused digests
+        if: inputs.baseline_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ inputs.baseline_run }}
+        run: |
+          gh run download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --name learnhub-published-release \
+            --dir "$RUNNER_TEMP/learnhub-previous"
+      - name: Assemble and verify every digest in ECR
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
+          BASELINE: ${{ inputs.baseline }}
+          SERVICES: ${{ inputs.services }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          directory="$RUNNER_TEMP/learnhub-release"
+          mkdir -p "$directory/sbom"
+          if [[ "$BASELINE" != null ]]; then
+            printf '%s\n' "$BASELINE" > "$RUNNER_TEMP/learnhub-baseline.json"
+            cp "$RUNNER_TEMP/learnhub-previous/sbom/"*.cdx.json "$directory/sbom/"
+          fi
+          if [[ "$SERVICES" != '[]' ]]; then
+            cp "$RUNNER_TEMP/learnhub-images/sbom/"*.cdx.json "$directory/sbom/"
+          fi
+          python3 infra/ci/release.py --baseline "$RUNNER_TEMP/learnhub-baseline.json" assemble \
+            --images "$RUNNER_TEMP/learnhub-images/digests" --selected "$SERVICES" \
+            --revision "$REVISION" --output "$directory/release.json"
+          for service in $(jq -r '.images | keys[]' "$directory/release.json"); do
+            test -s "$directory/sbom/$service.cdx.json"
+          done
+          python3 infra/ci/release.py --baseline "$RUNNER_TEMP/learnhub-baseline.json" verify "$directory/release.json"
+          jq --arg tag "$RELEASE_TAG" '. + {release_tag:$tag}' "$directory/release.json" > "$directory/tagged.json"
+          mv "$directory/tagged.json" "$directory/release.json"
+
+      - name: Create an immutable source release reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null; then
+            [[ $(gh api "$ref" --jq .object.sha) == "$GITHUB_SHA" ]]
+          fi
+          printf '### ECR release %s\n\nVerified all eight image digests. The release artifact contains the manifest and SBOMs.\n' \
+            "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-published-release
+          path: ${{ runner.temp }}/learnhub-release/
+          if-no-files-found: error
+          overwrite: true
+      - name: Record successful publication on the source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context=learnhub/ecr-security-review \
+            -f description="ECR release $RELEASE_TAG verified" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null

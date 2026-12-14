@@ -1,0 +1,149 @@
+name: LearnHub CI and ECR publish
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build or decide a held release
+        type: choice
+        options: [build, proceed, abort]
+        default: build
+      review_run:
+        description: Run ID from the review summary for Proceed or Abort
+        type: string
+      review_reason:
+        description: Reason for proceeding or aborting
+        type: string
+      dependency_scan:
+        description: Scan dependencies
+        type: boolean
+        default: false
+      source_scan:
+        description: Scan application source
+        type: boolean
+        default: false
+      secret_scan:
+        description: Scan for secrets with Gitleaks
+        type: boolean
+        default: false
+      image_scan:
+        description: Scan container images
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  statuses: read
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'learnhub-publish' || format('learnhub-checks-{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  plan:
+    name: Plan checks and image publishing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      checks: ${{ steps.plan.outputs.checks }}
+      services: ${{ steps.plan.outputs.services }}
+      scans: ${{ steps.plan.outputs.scans }}
+      approved: ${{ steps.plan.outputs.approved }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+      baseline_run: ${{ steps.plan.outputs.baseline_run }}
+      revision: ${{ steps.plan.outputs.revision }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select work and check any review decision
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'build' }}
+          REVIEW_RUN: ${{ inputs.review_run }}
+          REVIEW_REASON: ${{ inputs.review_reason }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEPENDENCY_SCAN: ${{ inputs.dependency_scan == true }}
+          SOURCE_SCAN: ${{ inputs.source_scan == true }}
+          SECRET_SCAN: ${{ inputs.secret_scan == true }}
+          IMAGE_SCAN: ${{ inputs.image_scan == true }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ github.ref == 'refs/heads/main' && secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID || '' }}
+          AWS_SECRET_ACCESS_KEY: ${{ github.ref == 'refs/heads/main' && secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY || '' }}
+        run: bash infra/ci/pipeline-plan.sh
+      - name: Save owner decision
+        if: steps.plan.outputs.decision_artifact == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-decision-${{ inputs.review_run }}
+          path: ${{ runner.temp }}/learnhub-plan/decision.json
+          if-no-files-found: error
+          overwrite: true
+
+  tests:
+    name: Run affected service checks
+    needs: plan
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      services: ${{ needs.plan.outputs.checks }}
+
+  security:
+    name: Run selected security checks
+    needs: plan
+    if: inputs.mode != 'abort'
+    uses: ./.github/workflows/security.yml
+    with:
+      dependency_scan: ${{ fromJSON(needs.plan.outputs.scans).dependency }}
+      source_scan: ${{ fromJSON(needs.plan.outputs.scans).source }}
+      secret_scan: ${{ fromJSON(needs.plan.outputs.scans).secret }}
+
+  containers:
+    name: Build, verify and publish container images
+    needs: [plan, tests, security]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.publish == 'true' &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped') &&
+      needs.security.result == 'success' }}
+    permissions:
+      contents: read
+      statuses: write
+    uses: ./.github/workflows/container.yml
+    with:
+      services: ${{ needs.plan.outputs.services }}
+      baseline: ${{ needs.plan.outputs.baseline }}
+      scans: ${{ needs.plan.outputs.scans }}
+      source_findings: ${{ needs.security.outputs.findings }}
+      approved: ${{ needs.plan.outputs.approved }}
+    secrets:
+      dhi_token: ${{ secrets.DHI_TOKEN }}
+      aws_key: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
+      aws_secret: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
+
+  release:
+    name: Verify and record the ECR release
+    needs: [plan, containers]
+    if: needs.containers.result == 'success' && needs.containers.outputs.published == 'true'
+    permissions:
+      actions: read
+      contents: write
+      statuses: write
+    uses: ./.github/workflows/release.yml
+    with:
+      services: ${{ needs.plan.outputs.services }}
+      baseline: ${{ needs.plan.outputs.baseline }}
+      baseline_run: ${{ needs.plan.outputs.baseline_run }}
+      revision: ${{ needs.plan.outputs.revision }}
+    secrets:
+      aws_key: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
+      aws_secret: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}

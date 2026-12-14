@@ -50,7 +50,17 @@ def changed_services(base):
     source = base["source_commit"]
     if subprocess.run(["git", "merge-base", "--is-ancestor", source, "HEAD"], timeout=60).returncode:
         raise ValueError("The previous release is outside the selected commit's history.")
-    paths = git("diff", "--no-renames", "--name-only", "-z", source, "HEAD").split("\0")
+    paths = changed_paths(source)
+    selected = select_services(paths)
+    bootstrap_changed = "postgres" in selected or any(path.startswith("infra/helm/learnhub/") for path in paths)
+    return selected, bootstrap_changed
+
+
+def changed_paths(source):
+    return git("diff", "--no-renames", "--name-only", "-z", source, "HEAD").split("\0")
+
+
+def select_services(paths):
     selected = set()
     if {".dockerignore", "docker-compose.yml"}.intersection(paths):
         selected.update(SERVICES)
@@ -58,8 +68,7 @@ def changed_services(base):
         if path.startswith("services/common/"):
             selected.update(PYTHON_SERVICES)
         selected.update(service for service in APPLICATIONS if path.startswith(f"services/{service}/"))
-    bootstrap_changed = "postgres" in selected or any(path.startswith("infra/helm/learnhub/") for path in paths)
-    return [name for name in SERVICES if name in selected], bootstrap_changed
+    return [name for name in SERVICES if name in selected]
 
 
 def missing_ecr_images(base, selected):
@@ -114,9 +123,10 @@ def main():
     parser.add_argument("--baseline", type=Path, required=True)
     modes = parser.add_subparsers(dest="mode", required=True)
     modes.add_parser("detect")
-    legacy = modes.add_parser("import-publish-artifact")
-    legacy.add_argument("artifact", type=Path)
-    legacy.add_argument("source_commit")
+    checks = modes.add_parser("checks")
+    checks.add_argument("--before", default="")
+    verify = modes.add_parser("verify")
+    verify.add_argument("release", type=Path)
     build = modes.add_parser("assemble")
     build.add_argument("--images", type=Path, required=True)
     build.add_argument("--selected", required=True)
@@ -125,13 +135,23 @@ def main():
     args = parser.parse_args()
 
     try:
-        if args.mode == "import-publish-artifact":
-            # The retired publisher generated this plain YAML layout.
-            images = dict(re.findall(r"^  ([a-z]+): ([^\s]+@sha256:[0-9a-f]{64})$",
-                                     args.artifact.read_text(), re.MULTILINE))
-            release = {"source_commit": args.source_commit, "bootstrap_revision": 1, "images": images}
-            validate(release)
-            args.baseline.write_text(json.dumps(release) + "\n")
+        if args.mode == "checks":
+            source = args.before
+            selected = SERVICES
+            if re.fullmatch(r"[0-9a-f]{40}", source) and subprocess.run(
+                ["git", "cat-file", "-e", f"{source}^{{commit}}"], capture_output=True, timeout=20
+            ).returncode == 0:
+                selected = select_services(changed_paths(source))
+            print(json.dumps([name for name in selected if name in APPLICATIONS]))
+            return
+        if args.mode == "verify":
+            release = load_base(args.release)
+            if release is None:
+                raise ValueError("The release manifest is missing.")
+            missing = missing_ecr_images(release, [])
+            if missing:
+                raise ValueError(f"Release digests missing from ECR: {', '.join(missing)}")
+            print("Verified all eight release digests in ECR.")
             return
         base = load_base(args.baseline)
         if args.mode == "detect":
