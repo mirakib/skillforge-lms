@@ -71,7 +71,7 @@ case "$1" in
             "$image" --test /app/events.test.js
           ;;
         frontend) docker run --rm --network none --entrypoint nginx "$image" -t ;;
-        postgres) docker run --rm --network none "$image" --version ;;
+        postgres) docker run --rm --network none --entrypoint postgres "$image" --version ;;
         mongodb) docker run --rm --network none --entrypoint mongod "$image" --version ;;
         rabbitmq) docker run --rm --network none --entrypoint rabbitmqctl "$image" --version ;;
       esac
