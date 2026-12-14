@@ -1,4 +1,4 @@
-"""Select changed LearnHub images and assemble a complete, digest-pinned release."""
+"""Select changed or missing LearnHub images and assemble a digest-pinned release."""
 
 import argparse
 import json
@@ -62,6 +62,36 @@ def changed_services(base):
     return [name for name in SERVICES if name in selected], bootstrap_changed
 
 
+def missing_ecr_images(base, selected):
+    if base is None:
+        return []
+
+    missing = []
+    for service in SERVICES:
+        if service in selected:
+            continue
+        repository_and_digest = base["images"][service].split("/", 1)[1]
+        repository, digest = repository_and_digest.split("@")
+        command = [
+            "aws", "ecr", "batch-get-image",
+            "--region", os.environ["AWS_REGION"],
+            "--registry-id", os.environ["AWS_ACCOUNT_ID"],
+            "--repository-name", repository,
+            "--image-ids", f"imageDigest={digest}",
+            "--output", "json",
+            "--no-cli-pager",
+        ]
+        response = json.loads(subprocess.check_output(command, text=True, timeout=30))
+        digests = [image["imageId"]["imageDigest"] for image in response.get("images", [])]
+        failures = [failure["failureCode"] for failure in response.get("failures", [])]
+        if failures == ["ImageNotFound"] and not digests:
+            missing.append(service)
+        elif failures or digests != [digest]:
+            detail = ", ".join(failures) or "unexpected image response"
+            raise ValueError(f"Unable to verify {repository}@{digest} in ECR: {detail}")
+    return missing
+
+
 def assemble(base, image_dir, expected, revision):
     images = dict(base["images"]) if base else {}
     changed = {}
@@ -106,10 +136,12 @@ def main():
         base = load_base(args.baseline)
         if args.mode == "detect":
             services, rotate_bootstrap = changed_services(base)
+            missing = missing_ecr_images(base, services)
             print(json.dumps({
-                "services": services,
+                "services": [name for name in SERVICES if name in services or name in missing],
+                "missing_images": missing,
                 "previous_revision": base["bootstrap_revision"] if base else 0,
-                "rotate_bootstrap": rotate_bootstrap,
+                "rotate_bootstrap": rotate_bootstrap or "postgres" in missing,
                 "baseline": base,
             }))
             return
