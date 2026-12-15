@@ -1,0 +1,136 @@
+name: LearnHub Argo CD Deployment
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      rehearse:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Check Cluster and Recovery Point
+    runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
+    environment: ${{ inputs.target }}
+    timeout-minutes: 5
+    outputs:
+      previous: ${{ steps.check.outputs.previous }}
+      url: ${{ steps.check.outputs.url }}
+    env:
+      TARGET: ${{ inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      LEARNHUB_ECR_AUTH_USER: ${{ vars.LEARNHUB_ECR_AUTH_USER }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+    steps:
+      - name: Check Out Deployment Checks
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check Argo CD, Registry Access and Current Release
+        id: check
+        run: python3 infra/ci/gitops.py preflight "$TARGET"
+
+  promote:
+    name: Commit Helm Values
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      candidate: ${{ steps.commit.outputs.candidate }}
+    permissions:
+      actions: read
+      contents: write
+    env:
+      TARGET: ${{ inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Check Out Deployment Logic
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Download Verified Release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.1
+        with:
+          name: learnhub-published-release
+          path: ${{ runner.temp }}/learnhub-deploy-release
+      - name: Commit the Verified Image Digests
+        id: commit
+        env:
+          PREVIOUS: ${{ needs.preflight.outputs.previous }}
+          REHEARSE: ${{ inputs.rehearse }}
+          LEARNHUB_URL: ${{ needs.preflight.outputs.url }}
+        run: python3 infra/ci/gitops.py promote "$TARGET" "$RUNNER_TEMP/learnhub-deploy-release/release.json"
+
+  verify:
+    name: Verify Argo Sync and Application Health
+    needs: promote
+    runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
+    environment: ${{ inputs.target }}
+    timeout-minutes: 23
+    env:
+      TARGET: ${{ inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      CANDIDATE: ${{ needs.promote.outputs.candidate }}
+      REHEARSE: ${{ inputs.rehearse }}
+    steps:
+      - name: Check Out Deployment Checks
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Wait for the Candidate and Run Smoke Tests
+        run: python3 infra/ci/gitops.py verify "$TARGET" "$CANDIDATE"
+
+  rollback:
+    name: Restore Previous Release in Git
+    needs: [preflight, promote, verify]
+    if: ${{ !cancelled() && needs.promote.result == 'success' && needs.verify.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TARGET: ${{ inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      PREVIOUS: ${{ needs.preflight.outputs.previous }}
+      CANDIDATE: ${{ needs.promote.outputs.candidate }}
+    steps:
+      - name: Check Out Rollback Logic
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Restore the Last Verified Helm Values
+        run: python3 infra/ci/gitops.py rollback "$TARGET"
+
+  verify-rollback:
+    name: Verify Recovery and Run Smoke Tests
+    needs: [preflight, rollback]
+    if: ${{ !cancelled() && needs.rollback.result == 'success' }}
+    runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
+    environment: ${{ inputs.target }}
+    timeout-minutes: 23
+    env:
+      TARGET: ${{ inputs.target }}
+      GH_TOKEN: ${{ github.token }}
+      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      PREVIOUS: ${{ needs.preflight.outputs.previous }}
+    steps:
+      - name: Check Out Deployment Checks
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Confirm the Recovered Release
+        run: python3 infra/ci/gitops.py verify "$TARGET" "$PREVIOUS"

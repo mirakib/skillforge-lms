@@ -34,6 +34,11 @@ on:
         description: Scan Container Images
         type: boolean
         default: false
+      deployment:
+        description: Deployment After Release Verification
+        type: choice
+        options: [publish-only, dev, dev-and-prod, rehearse-dev-rollback]
+        default: publish-only
 
 permissions:
   contents: read
@@ -71,6 +76,7 @@ jobs:
           MODE: ${{ inputs.mode || 'build' }}
           REVIEW_RUN: ${{ inputs.review_run }}
           REVIEW_REASON: ${{ inputs.review_reason }}
+          DEPLOYMENT: ${{ inputs.deployment || 'publish-only' }}
           REPO_OWNER: ${{ github.repository_owner }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -134,7 +140,7 @@ jobs:
   release:
     name: Release Verification
     needs: [plan, containers]
-    if: needs.containers.result == 'success' && needs.containers.outputs.published == 'true'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.containers.result == 'success' && needs.containers.outputs.published == 'true' }}
     permissions:
       actions: read
       contents: write
@@ -148,3 +154,28 @@ jobs:
     secrets:
       aws_key: ${{ secrets.AWS_ECR_PUBLISH_ACCESS_KEY_ID }}
       aws_secret: ${{ secrets.AWS_ECR_PUBLISH_SECRET_ACCESS_KEY }}
+
+  dev:
+    name: Deploy and Verify DEV
+    needs: release
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && inputs.deployment != 'publish-only' }}
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: dev
+      rehearse: ${{ inputs.deployment == 'rehearse-dev-rollback' }}
+
+  prod:
+    name: Promote and Verify PROD
+    needs: dev
+    if: ${{ !cancelled() && needs.dev.result == 'success' && inputs.deployment == 'dev-and-prod' }}
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: production

@@ -9,6 +9,14 @@ scans=$(jq -cn --argjson dependency "$DEPENDENCY_SCAN" --argjson source "$SOURCE
 approved='[]'
 decision_artifact=false
 
+if [[ "${DEPLOYMENT:-publish-only}" != publish-only ]]; then
+  [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main &&
+      "$GITHUB_ACTOR" == "$REPO_OWNER" && "$TRIGGERING_ACTOR" == "$REPO_OWNER" && "$MODE" != abort ]] || {
+    echo 'Deployments must be requested by the repository owner from main in build or proceed mode.' >&2
+    exit 1
+  }
+fi
+
 if [[ "$MODE" != build ]]; then
   [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
   [[ "$GITHUB_ACTOR" == "$REPO_OWNER" && "$TRIGGERING_ACTOR" == "$REPO_OWNER" ]]
