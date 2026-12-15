@@ -168,6 +168,8 @@ jobs:
     with:
       target: dev
       rehearse: ${{ inputs.deployment == 'rehearse-dev-rollback' }}
+    secrets:
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
 
   prod:
     name: Promote and Verify PROD
