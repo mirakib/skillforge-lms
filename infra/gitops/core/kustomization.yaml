@@ -8,6 +8,14 @@ patches:
       apiVersion: v1
       kind: ConfigMap
       metadata:
+        name: argocd-ssh-known-hosts-cm
+      data:
+        ssh_known_hosts: |
+          [ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
         name: argocd-cmd-params-cm
       data:
         controller.status.processors: "2"

@@ -23,7 +23,7 @@ fi
 "${kubectl[@]}" wait --for=condition=Established crd/applicationsets.argoproj.io --timeout=90s
 
 "${kubectl[@]}" -n argocd create secret generic learnhub-git --dry-run=client -o json \
-  --from-literal=type=git --from-literal=url=git@github.com:mirakib/skillforge-lms.git \
+  --from-literal=type=git --from-literal=url=ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git \
   --from-file="sshPrivateKey=$key" |
   python3 -c 'import json,sys; secret=json.load(sys.stdin); secret["metadata"]["labels"]={"argocd.argoproj.io/secret-type":"repository"}; json.dump(secret,sys.stdout)' |
   "${kubectl[@]}" apply --server-side -f -

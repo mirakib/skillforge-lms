@@ -4,7 +4,7 @@ metadata:
   name: __NAMESPACE__
   namespace: argocd
 spec:
-  sourceRepos: [git@github.com:mirakib/skillforge-lms.git]
+  sourceRepos: ["ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git"]
   destinations:
     - server: https://kubernetes.default.svc
       namespace: __NAMESPACE__
@@ -19,7 +19,7 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
     - git:
-        repoURL: git@github.com:mirakib/skillforge-lms.git
+        repoURL: ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git
         revision: main
         requeueAfterSeconds: 45
         files:
@@ -35,7 +35,7 @@ spec:
     spec:
       project: __NAMESPACE__
       source:
-        repoURL: git@github.com:mirakib/skillforge-lms.git
+        repoURL: ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git
         targetRevision: "{{ .chart_revision }}"
         path: infra/helm/learnhub
         helm:

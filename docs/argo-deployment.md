@@ -5,7 +5,7 @@
 ## Prepare each cluster
 
 1. Confirm K3s, Traefik, the environment's namespace, application Secrets, and persistent storage are available. Keep the existing PVCs and application namespace. On PROD, run `sudo python3 infra/prod/deploy.py --prepare-secrets` from the checkout to populate application Secrets from Parameter Store after the namespace exists. Confirm the EC2 instance is running and the K3s ECR credential provider can pull the LearnHub images. [Existing K3s and application setup](deployment.md)
-2. Create a separate read-only GitHub SSH deploy key for each cluster. Keep the private key on its cluster administrator's host and register the public half with the private repository. Run the bootstrap from the repository checkout with an administrator kubeconfig for that cluster.
+2. Create a separate read-only GitHub SSH deploy key for each cluster. Keep the private key on its cluster administrator's host and register the public half with the private repository. The bootstrap connects to GitHub SSH on port 443 to use the PROD security group's existing web egress. Run it from the repository checkout with an administrator kubeconfig for that cluster. [GitHub SSH on port 443](https://docs.github.com/en/authentication/troubleshooting-ssh/using-ssh-over-the-https-port)
 
    ```bash
    bash infra/gitops/bootstrap.sh dev /path/to/dev-read-only-deploy-key
