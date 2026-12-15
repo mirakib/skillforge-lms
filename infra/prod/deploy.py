@@ -160,12 +160,17 @@ def verify_routes(config, node_name):
             "--retry", "5", "--retry-all-errors", "--retry-max-time", "40", *resolve, base_url + path)
 
 
-def deploy(args):
+def load_config():
     run("cloud-init", "status", "--wait", timeout=900)
     bootstrap = json.loads(BOOTSTRAP_CONFIG.read_text())
     region = bootstrap["region"]
     settings = aws(region, "ssm", "get-parameter", "--name", bootstrap["deployment_parameter"])
-    config = json.loads(settings["Parameter"]["Value"])
+    return bootstrap, json.loads(settings["Parameter"]["Value"])
+
+
+def deploy(args):
+    bootstrap, config = load_config()
+    region = bootstrap["region"]
 
     with tempfile.TemporaryDirectory(prefix="learnhub-release-") as temporary_directory:
         directory = Path(temporary_directory)
@@ -182,17 +187,29 @@ def deploy(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("release_key")
-    parser.add_argument("version_id")
-    parser.add_argument("sha256")
+    parser.add_argument("--prepare-secrets", action="store_true",
+                        help="Load application Secrets for deployment through Argo CD.")
+    parser.add_argument("release_key", nargs="?")
+    parser.add_argument("version_id", nargs="?")
+    parser.add_argument("sha256", nargs="?")
     args = parser.parse_args()
+    release_args = (args.release_key, args.version_id, args.sha256)
+    if args.prepare_secrets and any(release_args):
+        parser.error("Use --prepare-secrets by itself.")
+    if not args.prepare_secrets and not all(release_args):
+        parser.error("Supply a release key, version ID, and checksum.")
     try:
         with Path("/run/lock/learnhub-deploy.lock").open("w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise SystemExit("Another LearnHub deployment is already running.") from None
-            deploy(args)
+            if args.prepare_secrets:
+                bootstrap, config = load_config()
+                apply_secrets(bootstrap["region"], config)
+                print("LearnHub PROD application Secrets are ready.")
+            else:
+                deploy(args)
     except (OSError, KeyError, TypeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:
         raise SystemExit(f"LearnHub deployment failed. {error}") from None
 

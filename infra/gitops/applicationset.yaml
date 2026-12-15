@@ -1,0 +1,61 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: __NAMESPACE__
+  namespace: argocd
+spec:
+  sourceRepos: [git@github.com:mirakib/skillforge-lms.git]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: __NAMESPACE__
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: __NAMESPACE__
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: git@github.com:mirakib/skillforge-lms.git
+        revision: main
+        requeueAfterSeconds: 45
+        files:
+          - path: infra/gitops/releases/__TARGET__.json
+  syncPolicy:
+    applicationsSync: create-update
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: __NAMESPACE__
+      annotations:
+        learnhub.io/deployment: "{{ .deployment }}"
+    spec:
+      project: __NAMESPACE__
+      source:
+        repoURL: git@github.com:mirakib/skillforge-lms.git
+        targetRevision: "{{ .chart_revision }}"
+        path: infra/helm/learnhub
+        helm:
+          releaseName: learnhub
+          valueFiles:
+            - values-__VALUES__.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: __NAMESPACE__
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        retry:
+          limit: 1
+          refresh: true
+        syncOptions:
+          - ServerSideApply=true
+  templatePatch: |
+    spec:
+      source:
+        helm:
+          valuesObject: {{ .values | toJson }}

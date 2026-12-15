@@ -6,6 +6,27 @@ kubeconfig="${KUBECONFIG:-$HOME/.kube/learnhub-dev}"
 kubectl=(k3s kubectl --kubeconfig "$kubeconfig" --namespace "$namespace")
 release_json=${2:-}
 
+refresh_pull_secret() {
+    local registry=$1
+    [[ $registry =~ ^[0-9]{12}\.dkr\.ecr\.ap-southeast-1\.amazonaws\.com$ ]]
+    : "${LEARNHUB_ECR_AUTH_USER:?Set the DEV ECR credential owner}"
+    sudo -n -H -u "$LEARNHUB_ECR_AUTH_USER" /usr/local/sbin/learnhub-dev-ecr-password |
+      python3 -c '
+import base64
+import json
+import sys
+
+password = sys.stdin.read().strip()
+if not password:
+    raise SystemExit("No ECR pull credential was issued.")
+auth = base64.b64encode(("AWS:" + password).encode()).decode()
+print(json.dumps({"auths": {sys.argv[1]: {"auth": auth}}}))
+' "$registry" |
+      "${kubectl[@]}" --request-timeout=15s create secret generic learnhub-ecr-pull \
+        --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin --dry-run=client -o json |
+      "${kubectl[@]}" --request-timeout=15s apply --server-side --field-manager=learnhub-dev-release -f -
+}
+
 case "${1:-}" in
   preflight)
     : "${LEARNHUB_URL:?Set the DEV ingress URL}"
@@ -25,24 +46,12 @@ case "${1:-}" in
       { echo "Unexpected DEV ECR response (HTTP $registry_status)." >&2; exit 1; }
     printf 'DEV API and ECR reachable. Ingress responded with HTTP %s.\n' "$http_status"
     ;;
+  refresh-pull)
+    refresh_pull_secret "$2"
+    ;;
   deploy)
-    : "${LEARNHUB_ECR_AUTH_USER:?Set the DEV ECR credential owner}"
     registry=$(jq -er '.images.frontend | split("/")[0]' "$release_json")
-    sudo -n -H -u "$LEARNHUB_ECR_AUTH_USER" /usr/local/sbin/learnhub-dev-ecr-password |
-      python3 -c '
-import base64
-import json
-import sys
-
-password = sys.stdin.read().strip()
-if not password:
-    raise SystemExit("No ECR pull credential was issued.")
-auth = base64.b64encode(("AWS:" + password).encode()).decode()
-print(json.dumps({"auths": {sys.argv[1]: {"auth": auth}}}))
-' "$registry" |
-      "${kubectl[@]}" --request-timeout=15s create secret generic learnhub-ecr-pull \
-        --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin --dry-run=client -o json |
-      "${kubectl[@]}" --request-timeout=15s apply --server-side --field-manager=learnhub-dev-release -f -
+    refresh_pull_secret "$registry"
     jq '{images, bootstrap: {revision: .bootstrap_revision}, imagePullPolicy: "IfNotPresent",
          imagePullSecrets: {application: [{name: "learnhub-ecr-pull"}],
                             infrastructure: [{name: "learnhub-ecr-pull"}]}}' "$release_json" |
@@ -64,7 +73,7 @@ print(json.dumps({"auths": {sys.argv[1]: {"auth": auth}}}))
     python3 tests/smoke.py
     ;;
   *)
-    printf 'Usage: %s {preflight|deploy RELEASE_JSON|verify RELEASE_JSON}\n' "$0" >&2
+    printf 'Usage: %s {preflight|refresh-pull REGISTRY|deploy RELEASE_JSON|verify RELEASE_JSON}\n' "$0" >&2
     exit 2
     ;;
 esac

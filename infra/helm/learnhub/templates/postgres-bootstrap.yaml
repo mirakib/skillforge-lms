@@ -10,7 +10,7 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: postgres-bootstrap-v{{ .Values.bootstrap.revision }}
+  name: postgres-bootstrap-v{{ int64 .Values.bootstrap.revision }}
   labels:
     app.kubernetes.io/name: learnhub
     app.kubernetes.io/component: postgres-bootstrap
