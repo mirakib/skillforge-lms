@@ -9,6 +9,9 @@ on:
       rehearse:
         type: boolean
         default: false
+    secrets:
+      DEMO_PASSWORD:
+        required: false
 
 permissions:
   contents: read

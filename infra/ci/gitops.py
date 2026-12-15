@@ -117,6 +117,8 @@ def probe(*paths, reachability_only=False):
 
 
 def preflight(target):
+    if target == "dev" and not os.environ.get("DEMO_PASSWORD"):
+        raise ValueError("Configure the DEV environment DEMO_PASSWORD before deploying.")
     kubectl("-n", "argocd", "get", "applicationset", namespace(target))
     existing = read_file(target)
     if existing:
