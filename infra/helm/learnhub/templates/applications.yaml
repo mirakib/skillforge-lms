@@ -9,6 +9,8 @@
 {{- $name := $app.name }}
 {{- $frontend := eq $name "frontend" }}
 {{- $image := required (printf "images.%s must name an application image" $name) (index $.Values.images $name) }}
+{{- $rollout := index $.Values.rollouts $name | default dict }}
+{{- $rollingUpdate := mergeOverwrite (dict "maxSurge" 0 "maxUnavailable" 1) ($rollout.rollingUpdate | default dict) }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -22,8 +24,7 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
+      {{- toYaml $rollingUpdate | nindent 6 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: learnhub
@@ -158,7 +159,7 @@ spec:
             failureThreshold: 4
           readinessProbe:
             httpGet:
-              path: {{ ternary "/health/live" "/health/ready" $frontend }}
+              path: {{ $rollout.readinessPath | default (ternary "/health/live" "/health/ready" $frontend) | quote }}
               port: http
             periodSeconds: 10
             timeoutSeconds: {{ ternary 3 10 $frontend }}
