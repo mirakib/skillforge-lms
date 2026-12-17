@@ -1,7 +1,7 @@
 {
-  "deployment": "50046748727-1",
-  "chart_revision": "bf24e06d4f8336bb9dc06ac95e7c1ea86dde3efa",
-  "release_tag": "release-45",
+  "deployment": "50075918731-1",
+  "chart_revision": "ed1ecc1b0314ec98550751084c07d807a345c18d",
+  "release_tag": "release-52",
   "values": {
     "ingress": {
       "enabled": true
@@ -31,7 +31,7 @@
     },
     "bootstrap": {
       "enabled": true,
-      "revision": 49526111184001
+      "revision": 50075825289001
     }
   }
 }
