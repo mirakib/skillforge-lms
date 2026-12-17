@@ -13,5 +13,6 @@ rollouts:
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
+    readinessPath: /health/rollback-drill-missing
 demo:
   enabled: true
