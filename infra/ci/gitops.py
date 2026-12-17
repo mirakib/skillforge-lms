@@ -3,9 +3,11 @@
 
 import argparse
 import base64
+from ipaddress import IPv4Address, ip_address
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -116,9 +118,40 @@ def probe(*paths, reachability_only=False):
         subprocess.run([*arguments, base + path], check=True, timeout=40)
 
 
+def deployment_url(target):
+    configured_url = os.environ.get("LEARNHUB_URL", "")
+    if target != "production":
+        return configured_url
+
+    hostname = urlsplit(configured_url).hostname
+    if hostname and not hostname.endswith((".compute.amazonaws.com", ".compute-1.amazonaws.com")):
+        try:
+            ip_address(hostname)
+        except ValueError:
+            return configured_url
+
+    instance_id = os.environ.get("PROD_INSTANCE_ID", "")
+    if not re.fullmatch(r"i-[0-9a-f]{17}", instance_id):
+        raise ValueError("Set PROD_INSTANCE_ID in the production GitHub environment.")
+    operator = os.environ.get("PROD_AWS_AUTH_USER", "")
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]*", operator):
+        raise ValueError("Set PROD_AWS_AUTH_USER to the runner host's AWS operator account.")
+    instances = json.loads(subprocess.check_output(
+        ["sudo", "-n", "-H", "-u", operator, "--", "/usr/local/sbin/learnhub-prod-public-endpoint"],
+        timeout=30,
+    ))
+    address = next((item["address"] for item in instances if item["instance_id"] == instance_id), None)
+    if not address or not IPv4Address(address).is_global:
+        raise ValueError(f"PROD instance {instance_id} must be running with a public IPv4 address.")
+    return f"http://{address}"
+
+
 def preflight(target):
     if target == "dev" and not os.environ.get("DEMO_PASSWORD"):
         raise ValueError("Configure the DEV environment DEMO_PASSWORD before deploying.")
+    os.environ["LEARNHUB_URL"] = deployment_url(target)
+    if target == "production":
+        print(f"PROD ingress for this run: {os.environ['LEARNHUB_URL']}")
     kubectl("-n", "argocd", "get", "applicationset", namespace(target))
     existing = read_file(target)
     if existing:

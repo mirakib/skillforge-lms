@@ -30,6 +30,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
       LEARNHUB_ECR_AUTH_USER: ${{ vars.LEARNHUB_ECR_AUTH_USER }}
+      PROD_INSTANCE_ID: ${{ vars.PROD_INSTANCE_ID }}
+      PROD_AWS_AUTH_USER: ${{ vars.PROD_AWS_AUTH_USER }}
       AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
@@ -77,14 +79,14 @@ jobs:
 
   verify:
     name: Verify Argo Sync and Application Health
-    needs: promote
+    needs: [preflight, promote]
     runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
     environment: ${{ inputs.target }}
     timeout-minutes: 23
     env:
       TARGET: ${{ inputs.target }}
       GH_TOKEN: ${{ github.token }}
-      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      LEARNHUB_URL: ${{ needs.preflight.outputs.url }}
       DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
       CANDIDATE: ${{ needs.promote.outputs.candidate }}
       REHEARSE: ${{ inputs.rehearse }}
@@ -127,7 +129,7 @@ jobs:
     env:
       TARGET: ${{ inputs.target }}
       GH_TOKEN: ${{ github.token }}
-      LEARNHUB_URL: ${{ vars.LEARNHUB_URL }}
+      LEARNHUB_URL: ${{ needs.preflight.outputs.url }}
       DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
       PREVIOUS: ${{ needs.preflight.outputs.previous }}
     steps:

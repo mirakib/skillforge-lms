@@ -14,7 +14,20 @@
 
    Run only the command for the current cluster. The bootstrap installs Argo CD Core v3.6.6 and its repository connection. Its four long-running containers request 272 MiB combined and have 864 MiB of combined memory limits. Check `kubectl top nodes` and `kubectl top pods -n argocd` before allowing a rollout on a 4 GiB node.
 3. Use the existing `learnhub-dev` runner label for DEV. Register a trusted Linux runner with label `learnhub-prod-verify` that can reach the PROD Kubernetes API privately. The release build and Git commits use GitHub-hosted runners. Give the verification runner the scoped `learnhub-verify` service account from the bootstrap. For DEV, keep its existing `learnhub-deploy` kubeconfig and ECR pull-password helper. Set `KUBECONFIG` in the runner service environment or place it at `~/.kube/learnhub-dev` or `~/.kube/learnhub-prod` on the corresponding runner.
-4. Set the GitHub `dev` and `production` environment variable `LEARNHUB_URL` to the ingress origin as seen from that environment's runner. For example, DEV can use `http://127.0.0.1` when its runner shares the K3s host. DEV needs its existing `LEARNHUB_ECR_AUTH_USER` variable and `DEMO_PASSWORD` secret. For an initial PROD HTTPS deployment, provision `learnhub-tls` for the origin's hostname in `learnhub-prod`. The PROD smoke checks cover the UI, liveness, and catalog routes.
+4. Set `LEARNHUB_URL` in the GitHub `dev` environment to the DEV ingress origin. The WSL runner can use `http://127.0.0.1` when it shares the K3s host. DEV also uses `LEARNHUB_ECR_AUTH_USER` and the `DEMO_PASSWORD` secret.
+5. For the scheduled PROD instance with a dynamic address, keep `PROD_INSTANCE_ID` in the GitHub `production` environment and set `PROD_AWS_AUTH_USER` to the runner host's AWS operator account. The operator needs `ec2:DescribeInstances`. An administrator installs the [address lookup helper](../infra/dev/prod-public-endpoint.sh) outside the runner checkout and grants the runner access to that fixed command. On the LearnHub WSL host, the runner user is `learnhub-runner` and the AWS operator is `bjit`.
+
+   ```bash
+   sudo install -o root -g root -m 0755 infra/dev/prod-public-endpoint.sh \
+     /usr/local/sbin/learnhub-prod-public-endpoint
+   sudo visudo -f /etc/sudoers.d/learnhub-prod-public-endpoint
+   ```
+
+   ```sudoers
+   learnhub-runner ALL=(bjit) NOPASSWD: /usr/local/sbin/learnhub-prod-public-endpoint ""
+   ```
+
+   PROD preflight resolves the current public IPv4 address for `PROD_INSTANCE_ID` and passes the URL through to the UI, liveness, and catalog checks, including rollback verification. A stable DNS hostname can be set as `LEARNHUB_URL` in the `production` environment. For an initial PROD HTTPS deployment, provision `learnhub-tls` for that hostname in `learnhub-prod`.
 
 ## Run the workflow
 
