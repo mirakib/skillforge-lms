@@ -1,5 +1,7 @@
 Run these from the repository root in PowerShell with AWS credentials configured. First, confirm you’re in the Academy account ending in 0408.
 
+For GitHub Actions inputs, Argo CD setup, and application verification after provisioning, use the [LearnHub workflow runbook](../../docs/argo-deployment.md).
+
 ```powershell
 aws sts get-caller-identity --query Account --output text
 ```
