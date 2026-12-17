@@ -10,7 +10,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
       --requirement requirements-common.txt
 
 FROM dhi.io/python:3.13-debian13
-LABEL org.opencontainers.image.description="LearnHub courses rollback drill #660799"
 ENV PYTHONPATH=/opt/deps:/app \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
