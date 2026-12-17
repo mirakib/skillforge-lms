@@ -1,4 +1,9 @@
 locals {
+  prod_backup_prefix     = "prod/*"
+  backup_prefixes        = [local.prod_backup_prefix, "postgres/*", "mongodb/*"]
+  prod_backup_object_arn = "${aws_s3_bucket.project["backups"].arn}/${local.prod_backup_prefix}"
+  backup_upload_actions  = ["s3:PutObject", "s3:AbortMultipartUpload"]
+
   s3_job_access = {
     raw_writer = {
       role    = var.s3_job_roles.raw_writer
@@ -10,10 +15,15 @@ locals {
       actions = ["s3:PutObject"]
       objects = ["${aws_s3_bucket.project["backups"].arn}/postgres/*", "${aws_s3_bucket.project["backups"].arn}/mongodb/*"]
     }
+    prod_backup_writer = {
+      role    = aws_iam_role.node.arn
+      actions = local.backup_upload_actions
+      objects = [local.prod_backup_object_arn]
+    }
     backup_reader = {
       role    = var.s3_job_roles.backup_reader
       actions = ["s3:GetObject", "s3:GetObjectVersion"]
-      objects = ["${aws_s3_bucket.project["backups"].arn}/postgres/*", "${aws_s3_bucket.project["backups"].arn}/mongodb/*"]
+      objects = [for prefix in local.backup_prefixes : "${aws_s3_bucket.project["backups"].arn}/${prefix}"]
     }
   }
 }
@@ -83,7 +93,7 @@ data "aws_iam_policy_document" "s3_endpoint" {
       condition {
         test     = "StringLike"
         variable = "s3:prefix"
-        values   = ["postgres/*", "mongodb/*"]
+        values   = local.backup_prefixes
       }
     }
   }
