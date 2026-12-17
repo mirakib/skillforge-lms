@@ -19,6 +19,9 @@ images:
   mongodb: dhi.io/mongodb:8.0-debian13-dev
   rabbitmq: dhi.io/rabbitmq:4.4-debian13
 
+# Per-service rolling update and readiness settings can be overridden by the environment.
+rollouts: {}
+
 # The data services each have one replica and retain their existing claims.
 replicas:
   frontend: 1
