@@ -1,7 +1,7 @@
 {
-  "deployment": "49979847606-1",
-  "chart_revision": "8ab170d38e20e9a0f91bb64662a0489af76bce69",
-  "release_tag": "release-39",
+  "deployment": "50046748727-1",
+  "chart_revision": "bf24e06d4f8336bb9dc06ac95e7c1ea86dde3efa",
+  "release_tag": "release-45",
   "values": {
     "ingress": {
       "enabled": true
