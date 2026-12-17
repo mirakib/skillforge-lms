@@ -47,6 +47,12 @@ data "aws_iam_policy_document" "node" {
   }
 
   statement {
+    sid       = "UploadProductionBackups"
+    actions   = local.backup_upload_actions
+    resources = [local.prod_backup_object_arn]
+  }
+
+  statement {
     sid       = "ReadDeploymentConfiguration"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
     resources = concat([aws_ssm_parameter.deployment.arn], local.secret_parameter_arns)

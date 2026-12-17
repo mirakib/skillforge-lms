@@ -77,6 +77,28 @@ data "aws_iam_policy_document" "bucket_transport" {
       values   = ["false"]
     }
   }
+
+  dynamic "statement" {
+    for_each = each.key == "backups" ? [aws_vpc_endpoint.s3.id] : []
+
+    content {
+      sid       = "DenyProductionBackupUploadsOutsideGateway"
+      effect    = "Deny"
+      actions   = ["s3:PutObject"]
+      resources = [local.prod_backup_object_arn]
+
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+
+      condition {
+        test     = "StringNotEquals"
+        variable = "aws:SourceVpce"
+        values   = [statement.value]
+      }
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "project" {
