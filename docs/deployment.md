@@ -332,13 +332,7 @@ Use the [local deployment and smoke steps](#5-deploy-and-verify) to test the run
 
 ### 5.6. Build, test and publish ECR releases
 
-Run [LearnHub CI and ECR Publishing](../.github/workflows/pipeline.yml) manually from main or merge a change to main. Feature-branch pushes and pull requests targeting main run service checks. The publisher uses the existing AWS account and region variables, ECR publishing secrets, and Docker Hardened Images username and token.
-
-The first publish selects all eight images. Later runs select changed images and any images whose saved digest is missing from ECR. A successful publish records a source tag, all eight verified ECR digests in release.json, and the CycloneDX SBOMs in the learnhub-published-release artifact.
-
-Dependency, source, secret and image vulnerability scans are optional in a manual run. If a selected scan finds an issue that requires review, publishing is held before any upload to ECR. Open the review artifact from that run. As the repository owner, run the workflow again from main with mode proceed or abort, the review run ID, and a reason. Proceed repeats the selected scans on the same source commit. Additional findings require a new decision. Abort records the decision and ends the run. If main moves, start a fresh scan of the new commit.
-
-Use the release manifest for deployment through the approved DEV or PROD access path. [PROD deployment](#prod-deployment)
+Use the runbook to publish to ECR, deploy to DEV and PROD, or record a decision on a held release. It lists the workflow inputs, required variables and Secrets, and checks for the deployed digests. [GitHub Actions and Argo CD runbook](argo-deployment.md#run-the-workflow)
 
 ## 6. Stop and restart
 
@@ -413,6 +407,10 @@ After adoption, use `bash infra/dev/deploy.sh` for upgrades. The script reuses t
 ## PROD deployment
 
 Provision AWS Singapore and bootstrap the node from the [Terraform guide](../infra/terraform/run-instruction.md). Cloud-init installs K3s and Helm and prepares `learnhub-prod` and the EBS-backed retaining StorageClass.
+
+For the GitOps rollout, install Argo CD Core and run the workflow with `mode=build` and `deployment=dev-and-prod`. The workflow looks up the dynamic PROD public address from `PROD_INSTANCE_ID` each run. [Cluster and runner setup](argo-deployment.md#one-time-cluster-and-runner-setup) · [Run the workflow](argo-deployment.md#run-the-workflow)
+
+### Manual PROD maintenance
 
 With `create_deployment_document = false`, use Session Manager to install the shared chart with [PROD values](../infra/helm/learnhub/values-prod.yaml). Supply the eight approved private ECR image digests and create the application Secrets in `learnhub-prod` from Parameter Store. The EC2 bootstrap configures ECR authentication on the node. For the optional SSM Run Command deployment, the Academy must authorize the custom document and version-specific reads of the S3 release bundle.
 

@@ -29,7 +29,9 @@ When a student enrolls or completes a course, the Enrollments service saves the 
 
 ## How it runs
 
-**Docker Compose** runs the full stack locally and serves the frontend at `http://localhost:8080` by default. Each application image is built from a Docker Hardened Image (DHI) base, and the database and broker containers also use DHI. Optional demo data includes instructor and student accounts and eleven published courses.
-
-**Helm on K3s** uses one chart with separate values for local DEV and the planned single-node AWS PROD deployment. From DEV, run `bash infra/dev/deploy.sh` to install or upgrade LearnHub and print its Traefik URL. The chart defines internal Services, persistent storage, and resource limits sized for the 4 GiB node. [Deployment guide](docs/deployment.md)
+| Goal | Instructions |
+|---|---|
+| Run locally with Docker Compose | [Local setup and smoke test](docs/argo-deployment.md#run-locally-with-docker-compose) |
+| Publish to ECR or deploy to DEV and PROD | [GitHub Actions and Argo CD runbook](docs/argo-deployment.md#run-the-workflow) |
+| Inspect Kubernetes resources or perform manual Helm maintenance | [K3s deployment guide](docs/deployment.md) |
 
