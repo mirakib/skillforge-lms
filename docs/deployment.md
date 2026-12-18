@@ -1,6 +1,10 @@
 # LearnHub Helm deployment on K3s
 
+**Version 2.0 · 18 December 2026 · Checkpoint 3 deployment update**
+
 Run the commands from the repository root in **WSL Bash**. Start at [Prerequisites](#4-prerequisites) for a fresh cluster. Use [Adopt an existing DEV deployment](#adopt-an-existing-dev-deployment) for a namespace previously deployed with the raw manifests.
+
+Use the [GitOps deployment runbook](argo-deployment.md) for routine releases on Argo-managed clusters. The manual Helm steps in this guide cover a fresh local-build namespace, adoption and authorized maintenance. Check Argo ownership and the current Git release record before applying a manual change to a managed cluster.
 
 ## 1. Cluster overview
 
@@ -412,9 +416,9 @@ For the GitOps rollout, install Argo CD Core and run the workflow with `mode=bui
 
 ### Manual PROD maintenance
 
-With `create_deployment_document = false`, use Session Manager to install the shared chart with [PROD values](../infra/helm/learnhub/values-prod.yaml). Supply the eight approved private ECR image digests and create the application Secrets in `learnhub-prod` from Parameter Store. The EC2 bootstrap configures ECR authentication on the node. For the optional SSM Run Command deployment, the Academy must authorize the custom document and version-specific reads of the S3 release bundle.
+Use Session Manager for host administration and the private verification connection. The current release path uses Argo CD Core with `create_deployment_document = false`. For a manual recovery installation that Argo has not adopted, use the shared chart with the [PROD values](../infra/helm/learnhub/values-prod.yaml), eight approved ECR digests, and workload Secrets provisioned from Parameter Store. The node bootstrap configures ECR authentication. The optional Run Command design requires separate Academy permission for the custom SSM document and version-specific release bundle reads.
 
-Set the approved HTTPS hostname and client ranges in the Terraform inputs and seed its TLS parameters before releasing. Point DNS at the approved endpoint and verify that the login rate limiter sees the correct client source IP behind Traefik.
+The current PROD ingress uses HTTP on the current public EC2 address for allowed client source ranges. After a scheduled restart, check the new address and test `/`, `/health/live`, and `/api/courses/catalog` from an allowed client. The workflow resolves that address on each run. Update `PROD_INSTANCE_ID` and the runner tunnel target if Terraform replaces the instance. [PROD connection checks](argo-deployment.md#common-results-and-fixes)
 
 ## Docker Compose baseline
 

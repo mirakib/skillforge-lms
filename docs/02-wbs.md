@@ -1,12 +1,14 @@
 # LearnHub Work Breakdown Structure
 
-**Version 1.1 · 7 December 2026**
+**Version 2.0 · 18 December 2026 · Checkpoint 3 evidence update**
+
+Version 1.1 (7 Dec) captured the planned work and Redmine hierarchy. Version 2.0 adds the Week 3 review evidence and follow-up references.
 
 This plan covers the four LearnHub delivery epics, 17 stories, and 66 tasks. All dates are in December 2026. WBS IDs identify the work in the workbook, and issue links open the corresponding Redmine records.
 
 The spreadsheet supplies the scope, hierarchy, dependencies, estimates, and Weeks 1–3 dates. Week 4 dates in this plan match the Redmine export from 7 December 2026. Estimates represent planned effort.
 
-[Source workbook](LearnHub-WBS.xlsx) · [LearnHub Redmine project](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255)
+Source workbook `LearnHub-WBS.xlsx` · [LearnHub Redmine project](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255)
 
 ## Delivery epics
 
@@ -756,6 +758,18 @@ retained their identities and remained bound.
 - **Evidence.** Cost Explorer evidence and stop schedule or event
 
 </details>
+
+### Week 3 evidence and follow-up
+
+| Work package | Recorded evidence or status | Next verification |
+| --- | --- | --- |
+| **W3-S1** · Release and recovery | [Held release and owner decision](https://github.com/mirakib/skillforge-lms/actions/runs/49979847606), [DEV and PROD digest comparison](https://github.com/mirakib/skillforge-lms/actions/runs/49560838609), and 1,331 successful DEV rollback probes in [#660799](https://redmine.bjitgroup.com/issues/660799). | Retain the comparison, release and approval records with the handover. |
+| **W3-S2** · Observability | [Dashboard and rules published](https://github.com/mirakib/skillforge-lms/actions/runs/50233877787). The frontend fault and recovery drill is tracked in [#660806](https://redmine.bjitgroup.com/issues/660806). | Confirm the notification record and effective log retention. Record the full-window PROD SLI in [#660808](https://redmine.bjitgroup.com/issues/660808). |
+| **W3-S3** · Checkpoint review | [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence) was published and linked from resolved [#660818](https://redmine.bjitgroup.com/issues/660818). | Keep review decisions and resulting actions linked to the demo task. |
+| **W3-S4** · Reporting and cost | The one-time staged upload is recorded in [#659898](https://redmine.bjitgroup.com/issues/659898). The 18 December AWS cost record supports [#660831](https://redmine.bjitgroup.com/issues/660831). | Implement and verify the scheduled incremental export in #660827, then record the scheduled Databricks load in #660829. |
+| **W4-S1 preparation** · Backup | The 17 December host cron evidence and manual uploads support [#660834](https://redmine.bjitgroup.com/issues/660834). | Restore both data stores in isolation and capture recovery measurements. |
+
+The [Technical Specification v2](04-technical-specification.md) links the decisions, operational guides, and verification records behind this update.
 
 ## Week 4 · Prove operational readiness and complete the client handover
 
