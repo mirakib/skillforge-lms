@@ -1,5 +1,7 @@
 # Run and deploy LearnHub
 
+**Version 2.0 · 18 December 2026 · Checkpoint 3 operational update**
+
 | I want to | Start here |
 |---|---|
 | Open an existing deployment | [Open and check LearnHub](#open-and-check-learnhub) |
@@ -69,6 +71,7 @@
 - **GitHub Actions** writes each environment's desired release to Git. **Argo CD Core** watches that file, renders the Helm chart from its pinned `chart_revision`, and syncs Kubernetes. **Kustomize** configures Argo CD Core during bootstrap. [ApplicationSet](../infra/gitops/applicationset.yaml) · [Argo CD Helm integration](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/)
 - **PROD preflight** resolves the current EC2 public IPv4 address from **`PROD_INSTANCE_ID`**. An existing numeric `production` URL also goes through this lookup. The resolved URL is reused for the run's smoke and rollback verification. Scheduled stop/start cycles between runs require no GitHub IP update. If EC2 restarts mid-run, check the next preflight's resolved address.
 - **Argo `REVISION`** shows the pinned chart/source commit. Each environment also gets its own later GitOps commit writing the release record. Both GitOps records can point to the same source commit and image digests.
+- **PROD approval evidence.** The owner's `dev-and-prod` dispatch authorizes the workflow path, and successful DEV verification gates the PROD job. If the repository's `production` environment has required reviewers, approve the waiting job in the GitHub Actions run and capture that approval separately from a security-hold decision. [Deployment ADR](adr/0008-argo-core-promotion-and-rollback.md)
 
 ## Review a security hold
 
@@ -151,9 +154,10 @@ sudo k3s kubectl -n "$learnhub_namespace" get deployments,statefulsets,pods,pvc
 
 ### Automatic recovery
 
-- If verification fails after a GitOps update, **Restore Previous Release in Git** restores the earlier record while that failed candidate is still current. **Verify Recovery and Run Smoke Tests** verifies that Argo restored it.
+- If verification fails after a GitOps update, **Restore Previous Release in Git** restores the earlier record while that failed candidate is still current. **Verify Recovery and Run Smoke Tests** verifies that Argo restored it. For a canceled or interrupted run, inspect the current Git release record and live Argo status before retrying.
 - A successful **`rehearse-dev-rollback`** exercise shows an overall failed run because the verification job intentionally failed. Confirm the restore and recovery jobs succeeded and DEV shows the recovered revision.
 - The first deploy to an empty cluster has no earlier release to restore. Diagnose and correct a first-install failure before retrying. Database recovery uses its own backup or migration procedure.
+- The Checkpoint 3 courses drill exercised a different failure point: the candidate failed readiness, the previous replica kept serving, and the recovered digest matched the baseline. Its 1,331 successful catalog probes are recorded in the checkpoint evidence. [Rollback #660799](https://redmine.bjitgroup.com/issues/660799) · [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence)
 
 ## Open and check LearnHub
 

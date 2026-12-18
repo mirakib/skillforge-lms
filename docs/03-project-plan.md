@@ -1,8 +1,11 @@
 # LearnHub Project Plan
 
-**Version 0.3 · 7 December 2026 · Checkpoint 1 review draft**  
+**Version 2.0 · 18 December 2026 · Checkpoint 3 delivery update**
+
 **Owner** Moshrekul Islam, DevOps engineer · **Start** 1 December 2026 · **Target end** 30 December 2026  
 **Host region** AWS Asia Pacific (Singapore), `ap-southeast-1` · [Project Plan #659892](https://redmine.bjitgroup.com/issues/659892)
+
+**Revision history** 0.3 (7 Dec), Checkpoint 1 plan. 2.0 (18 Dec), Checkpoint 3 results, current PROD schedule and cost, and Week 4 dependencies.
 
 ## 1. Executive summary
 
@@ -33,7 +36,14 @@ Availability and recovery targets are proposed for engineering lead review. [BRD
 | Release package | Declaration and slides | DevOps | 24 Dec, 17:00 BDT | Verified versions and results |
 | Freeze and handover | Feature freeze, release tag, live demo, cleanup proof, reflection | DevOps | 28–30 Dec, provisional | Confirmed slot and frozen build |
 
-W1 approval is unverified. The Databricks sample and the local Docker Hardened Images Compose smoke test passed on 7 Dec. Handbook dates conflict, so 24 Dec is the working submission deadline. [Checkpoint 1 evidence](https://redmine.bjitgroup.com/issues/659900) · [Local verification](02-wbs.md#w1-s2--learnhub-runs-locally-and-its-core-workflow-is-ready-to-demonstrate) · [WBS](02-wbs.md#release-and-handover-milestone-references)
+| Milestone progress | Evidence and dependency |
+| --- | --- |
+| **Checkpoint 1** | The Databricks sample and the local Compose smoke test passed on 7 Dec. Confirm engineering lead approval in the review record. [Evidence #659900](https://redmine.bjitgroup.com/issues/659900) |
+| **Checkpoint 2** | The DEV and PROD workload, deployment and rebuild evidence is on the project wiki. [Checkpoint 2 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_2_Evidence) |
+| **Checkpoint 3** | The published evidence covers same-digest promotion, DEV rollback, and Grafana operations. The demonstration task is resolved. Check the notification artifact, full-window PROD SLI and reviewer decisions in their source records. [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence) · [Demo #660818](https://redmine.bjitgroup.com/issues/660818) |
+| **Checkpoint 4** | Build on the captured backup and one-time data path. The remaining proof includes isolated restore, scoped security tests, scheduled enrollment export and Databricks load, report replay, and updated cost and operating documentation. [Week 4 WBS](02-wbs.md#week-4--prove-operational-readiness-and-complete-the-client-handover) |
+
+Use 24 Dec as the working submission deadline and confirm the presentation slot before freeze. [Milestone references](02-wbs.md#release-and-handover-milestone-references)
 
 ## 4. Roles and RACI
 
@@ -48,7 +58,7 @@ W1 approval is unverified. The Databricks sample and the local Docker Hardened I
 
 **Staffing** — One delivery engineer, **141.5 planned hours**. **Delivery tools** — K3s, Terraform, and GitHub Actions. [WBS estimates](02-wbs.md#delivery-epics)
 
-**AWS spending ceiling** — Under **USD 10** through teardown, including applicable tax. Schedule four PROD hours per workday, plus eight hours for checkpoint demos and recovery drills. Run routine testing in local DEV.
+**AWS spending ceiling** — Under **USD 10** through teardown, including applicable tax. PROD is configured to run **09:00–17:00 Asia/Dhaka** on weekdays with holidays excluded. Run routine testing in local DEV. The original estimate below used four hours per workday plus eight hours for demos and recovery. Use dated AWS usage for the latest projection. [PROD scheduler](../infra/terraform/environments/prod/schedules.tf)
 
 | Resource | Basis | USD |
 | --- | --- | ---: |
@@ -58,7 +68,16 @@ W1 approval is unverified. The Databricks sample and the local Docker Hardened I
 | Notifications and transfer | Low-volume SNS and outbound traffic allowance. [SNS](https://aws.amazon.com/sns/pricing/) · [EC2 transfer](https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer) | 0.22 |
 | Local VM and Databricks Free Edition | Existing capacity, no incremental subscription | 0.00 |
 | Contingency | Reserve for tax and usage variance against the $8.30 subtotal | 1.20 |
-| **Total through teardown** | **Planning estimate including reserve, rates checked 7 Dec** | **9.50** |
+| **Original total through teardown** | **7 Dec planning estimate including reserve** | **9.50** |
+
+| 18 December cost review | USD or elapsed time |
+| --- | ---: |
+| Project-tagged Cost Explorer charges at the cutoff | $3.02649 |
+| Estimated cost through the same cutoff, accounting for billing lag | $3.86496 |
+| Observed EC2 running time | 59 h 05 m 06 s |
+| Observed running time outside the planned operating window | 13 h 53 m 44 s |
+
+The two cost amounts cover overlapping usage. The comparison was collected at **18:35 Asia/Dhaka on 18 December**. Compute, public IPv4 and storage are the main forecast inputs. Grafana Cloud Free is the monitoring baseline. Refresh the projection before extending runtime or committing to a final total. [Midweek cost and shutdown #660814](https://redmine.bjitgroup.com/issues/660814) · [Second cost check #660831](https://redmine.bjitgroup.com/issues/660831)
 
 ## 6. Top risks and mitigation
 
@@ -66,6 +85,8 @@ W1 approval is unverified. The Databricks sample and the local Docker Hardened I
 | --- | --- | --- | --- |
 | Singapore access or quota blocks PROD | H | Verify regional permissions and inventory existing resources before provisioning. | DevOps |
 | Single PROD node fails or saturates | H | Measure headroom, verify restart, and rehearse restore. | DevOps |
+| PROD runner loses its private API connection or EC2 is replaced | H | Check the Session Manager tunnel and `PROD_INSTANCE_ID`. Preflight resolves the current public address for the smoke checks. | DevOps |
+| Alert or SLI evidence is incomplete at handover | M | Check the delivered alert record, effective retention and complete external sample output against the acceptance criteria. | DevOps |
 | Export misses shutdown or Databricks quota | M | Export earlier, retain raw data, and test replay. | DevOps |
 | 24 Dec has 21.5 hours scheduled | H | Advance release prep and confirm the presentation slot. | Engineering lead |
 | Extra runtime or charges exceed budget | H | Check the forecast before extending PROD hours. Shift optional work to local DEV. | DevOps |

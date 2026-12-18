@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 225" role="img" aria-labelledby="title description">
+  <title id="title">LearnHub DEV-to-PROD release flow</title>
+  <desc id="description">The owner dispatches the workflow, which verifies the ECR release. Git records the candidate for DEV and Argo Core syncs Helm. After successful DEV verification the same digests are promoted to PROD and verified there. A verification failure after promotion restores the previous Git record for that environment and runs recovery checks.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#475569"/>
+    </marker>
+    <style>
+      .stage { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; }
+      .recovery { fill: #fff7ed; stroke: #c2410c; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #475569; stroke-width: 1.8; marker-end: url(#arrow); }
+      .heading { font: 600 14px system-ui, sans-serif; fill: #0f172a; }
+      .detail { font: 12px system-ui, sans-serif; fill: #334155; }
+      .transition { font: 12px system-ui, sans-serif; fill: #334155; }
+    </style>
+  </defs>
+  <rect width="1120" height="225" rx="14" fill="#fff"/>
+  <g class="flow">
+    <path d="M170 62 H195"/>
+    <path d="M345 62 H370"/>
+    <path d="M520 62 H545"/>
+    <path d="M695 62 H770"/>
+    <path d="M920 62 H945"/>
+    <path d="M620 92 V153"/>
+    <path d="M1020 92 V177 H915"/>
+  </g>
+  <g class="stage">
+    <rect x="20" y="32" width="150" height="60" rx="8"/>
+    <rect x="195" y="32" width="150" height="60" rx="8"/>
+    <rect x="370" y="32" width="150" height="60" rx="8"/>
+    <rect x="545" y="32" width="150" height="60" rx="8"/>
+    <rect x="770" y="32" width="150" height="60" rx="8"/>
+    <rect x="945" y="32" width="150" height="60" rx="8"/>
+  </g>
+  <rect class="recovery" x="535" y="153" width="380" height="60" rx="8"/>
+  <g text-anchor="middle">
+    <text class="heading" x="95" y="56">Owner dispatches</text>
+    <text class="detail" x="95" y="77">dev-and-prod</text>
+    <text class="heading" x="270" y="56">Verified ECR release</text>
+    <text class="detail" x="270" y="77">Eight digests and SBOMs</text>
+    <text class="heading" x="445" y="56">DEV release record</text>
+    <text class="detail" x="445" y="77">Argo Core syncs Helm</text>
+    <text class="heading" x="620" y="56">DEV verification</text>
+    <text class="detail" x="620" y="77">Health, digests and smoke</text>
+    <text class="heading" x="845" y="56">PROD release record</text>
+    <text class="detail" x="845" y="77">Argo Core syncs Helm</text>
+    <text class="heading" x="1020" y="56">PROD verification</text>
+    <text class="detail" x="1020" y="77">Health, digests and smoke</text>
+    <text class="transition" x="732" y="53">Pass</text>
+    <text class="heading" x="725" y="176">Restore previous record for the affected environment</text>
+    <text class="detail" x="725" y="197">Verify Argo recovery and smoke checks</text>
+  </g>
+  <text class="transition" x="630" y="123">Fail after promotion</text>
+  <text class="transition" x="1008" y="123" text-anchor="end">Fail after promotion</text>
+</svg>

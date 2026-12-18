@@ -1,16 +1,19 @@
 # LearnHub Business Requirements Document
 
+**Version 2.0 · 18 December 2026 · Checkpoint 3 evidence update**
+
 ## 1. Document Control & Sign-Off Block
 
 | Field | Value |
 | --- | --- |
 | Project | LearnHub, a self-paced Learning Management System |
 | Engagement | BJIT Academy · DevOps & Cloud Engineering · YSD Batch 6 final project |
-| Version | 1.0 |
+| Version | 2.0 |
 | Author and delivery owner | Moshrekul Islam, trainee 30255 |
 | Status | Draft for engineering lead review |
-| Document date | 7 December 2026 |
-| Submission | Checkpoint 1 planning package, originally due 4 December 2026 |
+| Document date | 18 December 2026 |
+| Revision history | 1.0 (7 Dec), Checkpoint 1 planning package. 2.0 (18 Dec), acceptance evidence and open verification after Checkpoint 3. |
+| Submission | Checkpoint 1 planning package and Checkpoint 3 evidence update |
 | Project record | [BRD task #659889](https://redmine.bjitgroup.com/issues/659889) · [Checkpoint 1 evidence task #659900](https://redmine.bjitgroup.com/issues/659900) |
 
 | Approval role | Decision covered | Signature and date |
@@ -94,6 +97,16 @@ All rows are **Must** in MoSCoW because they preserve the minimum LearnHub workf
 | BR-13 | Raw retention and safe replay | The system must retain original dated extracts and support retry, backfill, and report rebuild without duplicate results. | Must | Run one date twice, backfill a prior date, and rebuild the reporting output from the retained raw data. Counts agree with the expected source totals and keys remain unique. **Checkpoint 4. Handbook 8.** |
 | BR-14 | Cost visibility and control | The system must support identifying LearnHub charges, managing resource use within the assigned allowance, and estimating monthly spend. | Must | Two dated cost reviews per week, compliant project ownership tags, actual and projected cost with key drivers, and evidence of scheduled stop and healthy restart are available. **Checkpoint 4. Handbook 9.** |
 | BR-15 | Handover and operational evidence | The system must be supported by clear, traceable instructions so another engineer can operate, recover, and rebuild LearnHub. | Must | The reviewer can follow the Operations Runbook, Recovery Plan and Test Report, Cost Report, final Technical Specification, and decision records. Redmine links the evidence. The final handover records release results and AWS cleanup. **Checkpoint 4 and handover. Handbook 10 and Section 8.** |
+
+### Checkpoint 3 evidence status
+
+| Requirement | Review evidence | Follow-up |
+| --- | --- | --- |
+| **BR-07 · Safe release and rollback** | A security-held release received an owner decision. DEV and PROD were verified after promotion. A separate comparison captured all eight matching digests. The DEV courses rollback returned HTTP 200 on all 1,331 observed catalog checks. [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence) | Record reviewer acceptance against the approval requirement. |
+| **BR-08 · Health, alerting and service level** | The Grafana dashboard and rules were published. The frontend failure and recovery drill covers operational alerting. [Dashboard](https://goldcobra3340.grafana.net/d/learnhub-operator) · [Alert drill #660806](https://redmine.bjitgroup.com/issues/660806) | Verify the delivered notification and the full-window external PROD result against the proposed 99.0% target. [SLI #660808](https://redmine.bjitgroup.com/issues/660808) |
+| **BR-09 · Backup and recovery** | The PROD backup capture includes a dated S3 manifest, three PostgreSQL dumps and one MongoDB archive. [Backup #660834](https://redmine.bjitgroup.com/issues/660834) | Complete an isolated restore and measure RTO and RPO. |
+| **BR-11–BR-13 · Reporting and replay** | The one-time private S3 and Databricks sample established the route. [Sample #659898](https://redmine.bjitgroup.com/issues/659898) | Verify scheduled incremental export, downstream processing and replay. [Export #660827](https://redmine.bjitgroup.com/issues/660827) · [Load #660829](https://redmine.bjitgroup.com/issues/660829) |
+| **BR-14 · Cost control** | The 18 December review recorded project-tagged spend and compared observed runtime with the schedule. [Cost check #660831](https://redmine.bjitgroup.com/issues/660831) | Refresh the estimate and confirm final spend at teardown. |
 
 ## 7. Non-Functional & Enterprise Compliance Requirements
 
