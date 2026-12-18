@@ -1,0 +1,15 @@
+apiVersion: v2
+name: learnhub-monitoring
+description: Metrics and structured log collection for LearnHub
+type: application
+version: 0.1.0
+dependencies:
+  - name: alloy
+    version: 1.17.0
+    repository: https://grafana.github.io/helm-charts
+  - name: prometheus-node-exporter
+    version: 6.0.1
+    repository: https://prometheus-community.github.io/helm-charts
+  - name: kube-state-metrics
+    version: 9.2.0
+    repository: https://prometheus-community.github.io/helm-charts
