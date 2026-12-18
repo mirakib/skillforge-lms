@@ -55,7 +55,21 @@ class Grafana:
         except HTTPError as error:
             if missing_ok and error.code == 404:
                 return None
-            raise RuntimeError(f"Grafana {method} {path} returned HTTP {error.code}") from None
+            try:
+                response = json.loads(error.read(4096))
+            except (OSError, ValueError):
+                response = {}
+            message = response.get("message", "") if isinstance(response, dict) else ""
+            if not isinstance(message, str):
+                message = ""
+            for sensitive_value in (self.token, os.getenv("GRAFANA_ALERT_EMAIL")):
+                if sensitive_value:
+                    message = message.replace(sensitive_value, "[redacted]")
+            detail = " ".join(message.split())[:300]
+            uid = body.get("uid") if isinstance(body, dict) else None
+            resource = f" ({uid})" if uid else ""
+            suffix = f". {detail}" if detail else ""
+            raise RuntimeError(f"Grafana {method} {path}{resource} returned HTTP {error.code}{suffix}") from None
 
     def get(self, path, missing_ok=False):
         return self.request("GET", path, missing_ok=missing_ok)
@@ -147,7 +161,10 @@ def rule_payloads(config, sources, org_id, holidays):
                 "noDataState": "OK",
                 "execErrState": "KeepLast",
                 "isPaused": False,
-                "annotations": {"summary": title, "__dashboardUid__": "learnhub-operator"},
+                "annotations": {
+                    "summary": title,
+                    "runbook_url": "https://github.com/mirakib/skillforge-lms/blob/main/docs/monitoring.md",
+                },
                 "labels": {"team": "learnhub", "cluster": cluster},
                 "notification_settings": {
                     "receiver": CONTACTS[is_backup][1],
