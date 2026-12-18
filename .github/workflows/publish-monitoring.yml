@@ -1,0 +1,41 @@
+name: Publish LearnHub Monitoring
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learnhub-grafana-monitoring
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish Grafana Dashboard and Alerts
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: grafana
+    steps:
+      - name: Check Out Monitoring Configuration
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install Configuration Parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/learnhub-grafana"
+          "$RUNNER_TEMP/learnhub-grafana/bin/pip" install --disable-pip-version-check PyYAML==6.0.3
+
+      - name: Validate Dashboard and Alert Definitions
+        env:
+          GRAFANA_PROD_EXCLUDED_DATES: ${{ vars.GRAFANA_PROD_EXCLUDED_DATES }}
+        run: '"$RUNNER_TEMP/learnhub-grafana/bin/python" infra/grafana/publish.py --validate'
+
+      - name: Apply Grafana Resources
+        env:
+          GRAFANA_SERVICE_ACCOUNT_TOKEN: ${{ secrets.GRAFANA_SERVICE_ACCOUNT_TOKEN }}
+          GRAFANA_ALERT_EMAIL: ${{ vars.GRAFANA_ALERT_EMAIL }}
+          GRAFANA_PROD_EXCLUDED_DATES: ${{ vars.GRAFANA_PROD_EXCLUDED_DATES }}
+        run: '"$RUNNER_TEMP/learnhub-grafana/bin/python" infra/grafana/publish.py'

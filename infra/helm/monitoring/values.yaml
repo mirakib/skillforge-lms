@@ -1,0 +1,302 @@
+alloy:
+  fullnameOverride: learnhub-alloy
+  crds: {create: false}
+  serviceAccount: {name: learnhub-alloy}
+  controller:
+    type: deployment
+    replicas: 1
+    updateStrategy: {type: Recreate}
+  rbac: {create: false}
+  extraObjects:
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: learnhub-alloy-node-metrics
+      rules:
+        - apiGroups: ['']
+          resources: [nodes]
+          verbs: [get, list, watch]
+        - apiGroups: ['']
+          resources: [nodes/metrics]
+          verbs: [get]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: learnhub-alloy-node-metrics
+      subjects:
+        - {kind: ServiceAccount, name: learnhub-alloy, namespace: monitoring}
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: learnhub-alloy-node-metrics
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: Role
+      metadata:
+        name: learnhub-alloy-logs
+        namespace: '{{ index .Values.controller.podLabels "learnhub.io/cluster" }}'
+      rules:
+        - apiGroups: ['']
+          resources: [pods]
+          verbs: [get, list, watch]
+        - apiGroups: ['']
+          resources: [pods/log]
+          verbs: [get]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: learnhub-alloy-logs
+        namespace: '{{ index .Values.controller.podLabels "learnhub.io/cluster" }}'
+      subjects:
+        - {kind: ServiceAccount, name: learnhub-alloy, namespace: monitoring}
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: learnhub-alloy-logs
+    - apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: allow-alloy-catalog-probe
+        namespace: '{{ index .Values.controller.podLabels "learnhub.io/cluster" }}'
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: learnhub
+            app.kubernetes.io/component: frontend
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - namespaceSelector:
+                  matchLabels: {kubernetes.io/metadata.name: monitoring}
+                podSelector:
+                  matchLabels: {app.kubernetes.io/name: alloy}
+            ports:
+              - {protocol: TCP, port: 8080}
+  alloy:
+    extraEnv:
+      - name: LEARNHUB_CLUSTER
+        valueFrom:
+          fieldRef:
+            fieldPath: "metadata.labels['learnhub.io/cluster']"
+      - name: GRAFANA_ALLOY_TOKEN
+        valueFrom:
+          secretKeyRef: {name: learnhub-grafana-cloud, key: token}
+    configMap:
+      content: |-
+        prometheus.remote_write "grafana_cloud" {
+          external_labels = {cluster = sys.env("LEARNHUB_CLUSTER")}
+          endpoint {
+            url = "https://prometheus-prod-43-prod-ap-south-1.grafana.net/api/prom/push"
+            basic_auth {
+              username = "3862809"
+              password = sys.env("GRAFANA_ALLOY_TOKEN")
+            }
+          }
+        }
+
+        prometheus.scrape "node_exporter" {
+          targets = [{"__address__" = "learnhub-node-exporter:9100"}]
+          job_name = "learnhub-node-exporter"
+          scrape_interval = "60s"
+          forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+        }
+
+        prometheus.scrape "kube_state" {
+          targets = [{"__address__" = "learnhub-kube-state:8080"}]
+          job_name = "learnhub-kube-state"
+          scrape_interval = "30s"
+          forward_to = [prometheus.relabel.kube_state.receiver]
+        }
+
+        prometheus.relabel "kube_state" {
+          forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+          rule {
+            source_labels = ["namespace"]
+            regex = "(learnhub-dev|learnhub-prod|monitoring)?"
+            action = "keep"
+          }
+        }
+
+        discovery.kubernetes "nodes" {
+          role = "node"
+        }
+
+        prometheus.scrape "container_metrics" {
+          targets = discovery.kubernetes.nodes.targets
+          job_name = "learnhub-cadvisor"
+          scrape_interval = "60s"
+          scheme = "https"
+          metrics_path = "/metrics/cadvisor"
+          bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+          tls_config {
+            ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+          }
+          forward_to = [prometheus.relabel.container_metrics.receiver]
+        }
+
+        prometheus.relabel "container_metrics" {
+          forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+          rule {
+            source_labels = ["__name__"]
+            regex = "up|container_cpu_usage_seconds_total|container_memory_working_set_bytes"
+            action = "keep"
+          }
+          rule {
+            source_labels = ["namespace"]
+            regex = "(learnhub-dev|learnhub-prod|monitoring)?"
+            action = "keep"
+          }
+        }
+
+        prometheus.exporter.blackbox "catalog" {
+          config = `
+        modules:
+          catalog:
+            prober: http
+            timeout: 5s
+            http:
+              valid_status_codes: [200]
+              follow_redirects: false
+              fail_if_body_not_matches_regexp:
+                - '^\s*\['
+        `
+          target {
+            name = "catalog"
+            address = "http://frontend." + sys.env("LEARNHUB_CLUSTER") + ".svc.cluster.local:8080/api/courses/catalog"
+            module = "catalog"
+          }
+        }
+
+        prometheus.scrape "catalog" {
+          targets = prometheus.exporter.blackbox.catalog.targets
+          job_name = "learnhub-catalog-probe"
+          scrape_interval = "60s"
+          scrape_timeout = "10s"
+          forward_to = [prometheus.relabel.catalog.receiver]
+        }
+
+        prometheus.relabel "catalog" {
+          forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+          rule {
+            source_labels = ["__name__"]
+            regex = "up|probe_success|probe_duration_seconds|probe_http_status_code"
+            action = "keep"
+          }
+        }
+
+        discovery.kubernetes "app_pods" {
+          role = "pod"
+          namespaces {
+            names = [sys.env("LEARNHUB_CLUSTER")]
+          }
+        }
+
+        discovery.relabel "app_logs" {
+          targets = discovery.kubernetes.app_pods.targets
+          rule {
+            source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component", "__meta_kubernetes_pod_container_name"]
+            separator = "/"
+            regex = "frontend/frontend|users/users|courses/courses|enrollments/enrollments|notifications/notifications"
+            action = "keep"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_pod_container_name"]
+            target_label = "service"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_pod_name"]
+            target_label = "pod"
+          }
+          rule {
+            source_labels = ["__meta_kubernetes_namespace"]
+            target_label = "cluster"
+          }
+        }
+
+        loki.source.kubernetes "app" {
+          targets = discovery.relabel.app_logs.output
+          forward_to = [loki.process.app.receiver]
+        }
+
+        loki.process "app" {
+          forward_to = [loki.write.grafana_cloud.receiver]
+          stage.json {
+            expressions = {event = "event", status = "status", duration_ms = "duration_ms", duration_seconds = "duration_seconds"}
+          }
+          stage.labels {
+            values = {event = "event"}
+          }
+          stage.match {
+            selector = `{service=~".+",event!~"request|started|broker_connected|outbox_retry|invalid_event|notification_retry|broker_error|channel_error|delivery_closed|consumer_connected|consumer_retry|storage_error"}`
+            action = "drop"
+          }
+          stage.match {
+            selector = `{service="frontend",event="request"} |~ "\"path\"[[:space:]]*:[[:space:]]*\"/api/"`
+            stage.static_labels {
+              values = {scope = "api"}
+            }
+          }
+          stage.label_drop {
+            values = ["event"]
+          }
+          stage.template {
+            source = "safe_line"
+            template = `{"event":{{ "{{" }} printf "%q" (printf "%v" .event) {{ "}}" }},"status":{{ "{{" }} printf "%q" (printf "%v" .status) {{ "}}" }},"duration_ms":{{ "{{" }} printf "%q" (printf "%v" .duration_ms) {{ "}}" }},"duration_seconds":{{ "{{" }} printf "%q" (printf "%v" .duration_seconds) {{ "}}" }}}`
+          }
+          stage.output {
+            source = "safe_line"
+          }
+        }
+
+        loki.write "grafana_cloud" {
+          endpoint {
+            url = "https://logs-prod-028.grafana.net/loki/api/v1/push"
+            basic_auth {
+              username = "1927072"
+              password = sys.env("GRAFANA_ALLOY_TOKEN")
+            }
+          }
+        }
+
+prometheus-node-exporter:
+  fullnameOverride: learnhub-node-exporter
+  hostNetwork: false
+  service: {type: ClusterIP}
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels: {app.kubernetes.io/name: alloy}
+        ports:
+          - {protocol: TCP, port: 9100}
+  extraArgs:
+    - --collector.disable-defaults
+    - --collector.cpu
+    - --collector.meminfo
+    - --collector.filesystem
+    - --collector.stat
+  resources:
+    requests: {cpu: 15m, memory: 24Mi}
+    limits: {memory: 64Mi}
+
+kube-state-metrics:
+  fullnameOverride: learnhub-kube-state
+  collectors: [nodes, pods, deployments, statefulsets, jobs, cronjobs, persistentvolumeclaims]
+  metricAllowlist:
+    - kube_node_status_condition
+    - kube_node_status_allocatable
+    - kube_pod_status_phase
+    - kube_pod_status_ready
+    - kube_pod_container_status_restarts_total
+    - kube_deployment_status_replicas_available
+    - kube_deployment_spec_replicas
+    - kube_statefulset_status_replicas_ready
+    - kube_statefulset_replicas
+    - kube_persistentvolumeclaim_status_phase
+    - kube_job_created
+    - kube_job_status_active
+    - kube_job_failed
+    - kube_job_complete
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 96Mi}

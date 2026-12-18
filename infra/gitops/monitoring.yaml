@@ -1,0 +1,43 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: learnhub-monitoring
+  namespace: argocd
+spec:
+  sourceRepos:
+    - ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git
+    - https://grafana.github.io/helm-charts
+    - https://prometheus-community.github.io/helm-charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+    - server: https://kubernetes.default.svc
+      namespace: __NAMESPACE__
+  clusterResourceWhitelist:
+    - {group: rbac.authorization.k8s.io, kind: ClusterRole}
+    - {group: rbac.authorization.k8s.io, kind: ClusterRoleBinding}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: learnhub-monitoring
+  namespace: argocd
+spec:
+  project: learnhub-monitoring
+  source:
+    repoURL: ssh://git@ssh.github.com:443/mirakib/skillforge-lms.git
+    targetRevision: __REVISION__
+    path: infra/helm/monitoring
+    helm:
+      releaseName: learnhub-monitoring
+      valueFiles:
+        - values-__VALUES__.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

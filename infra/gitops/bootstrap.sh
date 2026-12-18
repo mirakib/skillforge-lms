@@ -11,10 +11,19 @@ esac
 [[ -r "$key" ]] || { echo 'Provide the environment read-only GitHub deploy key file.' >&2; exit 2; }
 
 directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+monitoring_revision=${LEARNHUB_MONITORING_REVISION:-}
+if [[ -n "$monitoring_revision" && ! "$monitoring_revision" =~ ^[0-9a-f]{40}$ ]]; then
+  echo 'LEARNHUB_MONITORING_REVISION must be the full reviewed Git commit SHA.' >&2
+  exit 2
+fi
+
 if command -v k3s >/dev/null; then
   kubectl=(k3s kubectl)
 else
   kubectl=(kubectl)
+fi
+if [[ -n "$monitoring_revision" ]]; then
+  "${kubectl[@]}" -n monitoring get secret learnhub-grafana-cloud -o name >/dev/null
 fi
 
 "${kubectl[@]}" create namespace argocd --dry-run=client -o yaml | "${kubectl[@]}" apply -f -
@@ -37,3 +46,9 @@ for workload in statefulset/argocd-application-controller deployment/argocd-repo
   deployment/argocd-applicationset-controller deployment/argocd-redis; do
   "${kubectl[@]}" -n argocd rollout status "$workload" --timeout=300s
 done
+
+if [[ -n "$monitoring_revision" ]]; then
+  sed -e "s/__NAMESPACE__/$namespace/g" -e "s/__VALUES__/$values/g" \
+      -e "s/__REVISION__/$monitoring_revision/g" "$directory/monitoring.yaml" |
+    "${kubectl[@]}" apply --server-side -f -
+fi
