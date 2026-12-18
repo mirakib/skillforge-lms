@@ -4,7 +4,7 @@
 
 | Component | Signal |
 | --- | --- |
-| Grafana Alloy | Scrapes private metrics, runs the internal catalog probe, and sends approved application log fields to Grafana Cloud over HTTPS. |
+| Grafana Alloy | Scrapes private metrics, runs the internal catalog probe, and sends approved application and PROD backup status fields to Grafana Cloud over HTTPS. |
 | Node Exporter | Linux CPU, available memory, and filesystem capacity. DEV represents the WSL Linux node. PROD represents the EC2 node. |
 | kube-state-metrics | Kubernetes node readiness and pressure, replica readiness, pod phases, restarts, PVCs, and Kubernetes backup Job states. |
 | kubelet cAdvisor | Pod CPU and memory. Alloy verifies the kubelet certificate and uses its Kubernetes service account to authenticate. |
@@ -84,11 +84,25 @@ sudo k3s kubectl -n monitoring logs deployment/learnhub-alloy -c alloy --since=1
 | Loki Explore | `{cluster="learnhub-dev",service=~".+"}` returns structured events. Repeat for PROD. API paths, payloads, and arbitrary error text are excluded by the collector. |
 | Operator dashboard | Workload readiness, pod phases, node pressure, restarts, CPU, memory, disk and API success are visible for both clusters. Review total node and collector memory on 4 GB PROD. |
 | Email | After authorization for a controlled DEV drill, make a test service unready, wait for the alert, restore it, and verify the resolved message. Capture the alert and recovery timestamps. |
-| Backups | For a Kubernetes Job in `learnhub-prod` with `backup` in its name, verify started, failed, and completed events against `kubectl get jobs`. The rules use Kubernetes Job state. If the active backup is a host timer or cron, first connect its structured event source. |
+| PROD backups | Compare the PROD database backup panel with the local status file. Each run reports `started` and one terminal status, `succeeded` or `failed`, with the same run ID. |
 
 **CPU** alerts above 80% for five minutes. **API success** is the percentage of 2xx and 3xx frontend API responses out of 2xx–5xx responses in the last 15 minutes, including the catalog probe. The alert evaluates after at least five samples. The in-cluster catalog probe tests the frontend-to-catalog path. The [public availability observation](service-level-target-and-signals.md#learner-availability) measures the external PROD path separately.
 
 **PROD alert hours** are weekdays 09:00–17:00 Asia/Dhaka, excluding the holidays entered in GitHub. Grafana suppresses out-of-hours conditions and the dashboard retains the sample history. DEV alerts evaluate continuously. The collector reports missing scrapes separately from service readiness.
+
+## Connect the PROD backup status source
+
+Complete these steps on the PROD EC2 node **before** syncing a monitoring revision that mounts the backup status file.
+
+1. Install `infra/monitoring/backup-events.sh` as `/usr/local/sbin/learnhub-backup-events` with mode `0755`. Create `/var/log/learnhub/backup-status.jsonl` as a root-owned `0644` file if it is missing. Alloy mounts only this file and reads it without write access.
+2. In `/etc/cron.d/learnhub-database-backup`, place `/usr/local/sbin/learnhub-backup-events` directly before the existing `timeout` command. Retain the cron time, user, timeout, backup arguments, and output redirections. The current schedule is weekdays at **16:15 Asia/Dhaka**. The wrapper returns the exit code of the original command and records only the run ID, status, exit code, and UTC timestamp.
+3. Sync the reviewed PROD monitoring revision, then rerun **Publish LearnHub Monitoring** on `main`. The PROD backup panel and email rules read the same Loki event stream.
+
+```logql
+{cluster="learnhub-prod",service="database-backup"} | json | __error__=""
+```
+
+Compare Grafana Explore with `sudo tail /var/log/learnhub/backup-status.jsonl` after the next scheduled backup. A failure alert relies on the backup command returning a nonzero status. A lost node ends collection, which is covered separately by the missing-metrics alerts.
 
 ## Validate or roll back
 

@@ -967,12 +967,12 @@
     },
     {
       "id": 24,
-      "title": "PROD · Backup job status",
-      "description": "Active, successful, or failed Kubernetes Jobs with backup in the job name. Empty when no matching job has been observed.",
-      "type": "timeseries",
+      "title": "PROD · Database backup events",
+      "description": "Start, success, and failure events from the PROD Linux backup cron.",
+      "type": "logs",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "loki",
+        "uid": "loki"
       },
       "gridPos": {
         "h": 7,
@@ -984,19 +984,18 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
-          "expr": "{__name__=~\"kube_job_status_active|kube_job_complete|kube_job_failed\",cluster=\"learnhub-prod\",namespace=\"learnhub-prod\",job_name=~\"(?i).*backup.*\"}",
-          "instant": false,
-          "range": true
+          "expr": "{cluster=\"learnhub-prod\",service=\"database-backup\"} | json | __error__=\"\" | status=~\"started|succeeded|failed\"",
+          "queryType": "range"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
       }
     },
     {
@@ -1054,7 +1053,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{cluster=\"learnhub-prod\",service=~\".+\"}",
+          "expr": "{cluster=\"learnhub-prod\",service=~\".+\",service!=\"database-backup\"}",
           "queryType": "range"
         }
       ],
