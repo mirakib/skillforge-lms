@@ -1,0 +1,12 @@
+dependencies:
+- name: alloy
+  repository: https://grafana.github.io/helm-charts
+  version: 1.17.0
+- name: prometheus-node-exporter
+  repository: https://prometheus-community.github.io/helm-charts
+  version: 6.0.1
+- name: kube-state-metrics
+  repository: https://prometheus-community.github.io/helm-charts
+  version: 9.2.0
+digest: sha256:5ea70f7a96fb4c1f5d325c7007e9e4da44749ea7caf1a0b15423fd074031c500
+generated: "2026-12-18T10:16:39.132637731+06:00"

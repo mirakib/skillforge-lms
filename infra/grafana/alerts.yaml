@@ -1,0 +1,79 @@
+workloads:
+  frontend: deployment
+  users: deployment
+  courses: deployment
+  enrollments: deployment
+  notifications: deployment
+  postgres: statefulset
+  mongodb: statefulset
+  rabbitmq: statefulset
+
+rules:
+  - id: high-cpu
+    title: Node CPU above 80%
+    pending: 5m
+    condition: $A > 80
+    query: >-
+      100 * (1 - avg by (cluster) (rate(node_cpu_seconds_total{cluster="@cluster@",mode="idle"}[5m])))
+  - id: exporter-missing
+    title: Node Exporter metrics missing
+    pending: 4m
+    condition: $A < 1
+    query: >-
+      max(up{cluster="@cluster@",job="learnhub-node-exporter"}) or vector(0)
+  - id: state-metrics-missing
+    title: Kubernetes state metrics missing
+    pending: 4m
+    condition: $A < 1
+    query: >-
+      max(up{cluster="@cluster@",job="learnhub-kube-state"}) or vector(0)
+  - id: node-not-ready
+    title: Kubernetes node is not ready
+    pending: 2m
+    condition: $A > 0
+    query: >-
+      (1 - (min(kube_node_status_condition{cluster="@cluster@",condition="Ready",status="true"}) or vector(0)))
+      * (max(up{cluster="@cluster@",job="learnhub-kube-state"}) or vector(0))
+  - id: catalog-probe
+    title: Catalog probe failed
+    pending: 2m
+    condition: $A < 1
+    query: >-
+      max(probe_success{cluster="@cluster@",job="learnhub-catalog-probe"}) or vector(0)
+  - id: api-success-rate
+    title: API success below 99%
+    source: loki
+    pending: 2m
+    condition: $A < 99
+    query: >-
+      100 * (
+        sum(count_over_time({cluster="@cluster@",service="frontend",scope="api"} | json | __error__="" | status=~"[23].." [15m]))
+        or
+        0 * sum(count_over_time({cluster="@cluster@",service="frontend",scope="api"} | json | __error__="" | status=~"[2-5].." [15m]))
+      ) /
+      (sum(count_over_time({cluster="@cluster@",service="frontend",scope="api"} | json | __error__="" | status=~"[2-5].." [15m])) >= 5)
+  - id: backup-started
+    title: Database backup started
+    backup: true
+    pending: 0s
+    condition: $A > 0
+    query: >-
+      (time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 300
+  - id: backup-failed
+    title: Database backup failed
+    backup: true
+    pending: 0s
+    condition: $A > 0
+    query: >-
+      (kube_job_failed{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*",condition="true"} == 1)
+      and on (cluster, namespace, job_name)
+      ((time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 14400)
+  - id: backup-succeeded
+    title: Database backup completed
+    backup: true
+    pending: 0s
+    condition: $A > 0
+    query: >-
+      (kube_job_complete{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*",condition="true"} == 1)
+      and on (cluster, namespace, job_name)
+      ((time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 14400)
