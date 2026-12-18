@@ -55,25 +55,24 @@ rules:
   - id: backup-started
     title: Database backup started
     backup: true
+    source: loki
     pending: 0s
     condition: $A > 0
     query: >-
-      (time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 300
+      sum by (job_name) (count_over_time({cluster="@cluster@",service="database-backup"} | json | __error__="" | status="started" [5m]))
   - id: backup-failed
     title: Database backup failed
     backup: true
+    source: loki
     pending: 0s
     condition: $A > 0
     query: >-
-      (kube_job_failed{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*",condition="true"} == 1)
-      and on (cluster, namespace, job_name)
-      ((time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 14400)
+      sum by (job_name) (count_over_time({cluster="@cluster@",service="database-backup"} | json | __error__="" | status="failed" [5m]))
   - id: backup-succeeded
     title: Database backup completed
     backup: true
+    source: loki
     pending: 0s
     condition: $A > 0
     query: >-
-      (kube_job_complete{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*",condition="true"} == 1)
-      and on (cluster, namespace, job_name)
-      ((time() - kube_job_created{cluster="@cluster@",namespace="@cluster@",job_name=~"(?i).*backup.*"}) < 14400)
+      sum by (job_name) (count_over_time({cluster="@cluster@",service="database-backup"} | json | __error__="" | status="succeeded" [5m]))

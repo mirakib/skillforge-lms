@@ -2,10 +2,52 @@ alloy:
   controller:
     podLabels:
       learnhub.io/cluster: learnhub-prod
+    volumes:
+      extra:
+        - name: backup-status
+          hostPath:
+            path: /var/log/learnhub/backup-status.jsonl
+            type: File
   alloy:
+    mounts:
+      extra:
+        - name: backup-status
+          mountPath: /var/log/learnhub/backup-status.jsonl
+          readOnly: true
     resources:
       requests: {cpu: 50m, memory: 128Mi}
       limits: {memory: 256Mi}
+  backupStatusConfig: |-
+    loki.source.file "backup_status" {
+      targets = [{
+        "__path__" = "/var/log/learnhub/backup-status.jsonl",
+        cluster = sys.env("LEARNHUB_CLUSTER"),
+        service = "database-backup",
+      }]
+      forward_to = [loki.process.backup_status.receiver]
+    }
+
+    loki.process "backup_status" {
+      forward_to = [loki.write.grafana_cloud.receiver]
+      stage.match {
+        selector = `{service="database-backup"} !~ "^[{]\"job_name\":\"host-backup-[0-9TZ-]+\",\"status\":\"(started|succeeded|failed|verification)\",\"exit_code\":[0-9]{1,3},\"timestamp\":\"[0-9TZ:-]+\"[}]$"`
+        action = "drop"
+      }
+      stage.json {
+        expressions = {timestamp = "timestamp"}
+      }
+      stage.timestamp {
+        source = "timestamp"
+        format = "RFC3339"
+        action_on_failure = "skip"
+      }
+      stage.drop {
+        older_than = "20m"
+      }
+      stage.label_drop {
+        values = ["filename"]
+      }
+    }
 
 kube-state-metrics:
   image:

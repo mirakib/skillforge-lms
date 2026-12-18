@@ -257,6 +257,8 @@ alloy:
           }
         }
 
+        {{ with .Values.backupStatusConfig }}{{ . }}{{ end }}
+
 prometheus-node-exporter:
   fullnameOverride: learnhub-node-exporter
   hostNetwork: false
