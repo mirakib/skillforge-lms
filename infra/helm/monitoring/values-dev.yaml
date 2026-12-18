@@ -6,3 +6,8 @@ alloy:
     resources:
       requests: {cpu: 75m, memory: 128Mi}
       limits: {memory: 384Mi}
+
+prometheus-node-exporter:
+  hostRootFsMount:
+    # The WSL root mount is private and cannot propagate mounts into the pod.
+    mountPropagation: None
