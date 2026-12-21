@@ -1,0 +1,265 @@
+{{- define "learnhub.postgresAccess" -}}
+{{- $access := .Files.Get "files/pg_hba.conf" -}}
+{{- if and .Values.dataJobs.enabled .Values.dataJobs.enrollmentExport.enabled -}}
+{{- printf "%s\nhost    enrollment_db  learnhub_enrollment_export all scram-sha-256\n" (trimSuffix "\n" $access) -}}
+{{- else -}}
+{{- $access -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "learnhub.dataJobEnv" -}}
+- name: JOB_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.labels['batch.kubernetes.io/job-name']
+- name: POD_UID
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.uid
+- name: AWS_REGION
+  value: {{ .Values.dataJobs.region | quote }}
+- name: EXCLUDED_DATES
+  value: {{ join " " .Values.dataJobs.excludedDates | quote }}
+{{- end -}}
+
+{{- define "learnhub.dataJobMounts" -}}
+- name: work
+  mountPath: /work
+- name: identity
+  mountPath: /var/run/secrets/data-jobs
+  readOnly: true
+- name: broker
+  mountPath: /credentials
+  readOnly: true
+{{- end -}}
+
+{{- define "learnhub.dataJobIdentity" -}}
+- name: identity
+  projected:
+    sources:
+      - serviceAccountToken:
+          path: token
+          audience: learnhub-data-jobs
+          expirationSeconds: 3600
+- name: broker
+  hostPath:
+    path: /run/learnhub-data-jobs
+    type: Directory
+{{- end -}}
+
+{{- define "learnhub.dataJobSecurity" -}}
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop: [ALL]
+{{- end -}}
+
+{{- if .Values.dataJobs.enabled }}
+{{- if ne .Release.Namespace "learnhub-prod" }}
+{{- fail "The LearnHub data jobs are restricted to the learnhub-prod namespace" }}
+{{- end }}
+{{- $image := required "Set dataJobs.image to the published ECR job image digest" .Values.dataJobs.image }}
+{{- if not (regexMatch "^[^/]+/[^@]+@sha256:[a-f0-9]{64}$" $image) }}
+{{- fail "dataJobs.image must use a SHA-256 digest" }}
+{{- end }}
+{{- $export := .Values.dataJobs.enrollmentExport }}
+{{- $backup := .Values.dataJobs.databaseBackup }}
+{{- if $export.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: learnhub-enrollment-export
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: learnhub-enrollment-export
+spec:
+  schedule: "30 15 * * 1-5"
+  timeZone: "Asia/Dhaka"
+  suspend: {{ $export.suspended }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: learnhub
+            app.kubernetes.io/component: enrollment-export
+        spec:
+          serviceAccountName: learnhub-enrollment-export
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            fsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - name: work
+              emptyDir: {sizeLimit: 64Mi}
+            {{- include "learnhub.dataJobIdentity" . | nindent 12 }}
+          containers:
+            - name: enrollment-export
+              image: {{ $image | quote }}
+              args: ["enrollment-export"]
+              securityContext:
+                {{- include "learnhub.dataJobSecurity" . | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 96Mi}
+                limits: {cpu: 250m, memory: 256Mi}
+              volumeMounts:
+                {{- include "learnhub.dataJobMounts" . | nindent 16 }}
+              env:
+                {{- include "learnhub.dataJobEnv" . | nindent 16 }}
+                - name: RAW_BUCKET
+                  value: {{ required "Set dataJobs.enrollmentExport.bucket" $export.bucket | quote }}
+                - name: EXPORT_FROM_UTC
+                  value: {{ required "Set dataJobs.enrollmentExport.fromUtc" $export.fromUtc | quote }}
+                - name: ENROLLMENT_EXPORT_DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $export.databaseSecret | quote }}
+                      key: password
+                - name: DATABRICKS_WORKSPACE
+                  value: {{ required "Set dataJobs.enrollmentExport.databricksWorkspace" $export.databricksWorkspace | quote }}
+                - name: DATABRICKS_VOLUME
+                  value: {{ required "Set dataJobs.enrollmentExport.databricksVolume" $export.databricksVolume | quote }}
+                - name: DATABRICKS_TOKEN_PARAMETER
+                  value: {{ required "Set dataJobs.enrollmentExport.databricksTokenParameter" $export.databricksTokenParameter | quote }}
+                - name: DATABRICKS_VALIDATION_JOB
+                  value: {{ required "Set dataJobs.enrollmentExport.databricksValidationJob" $export.databricksValidationJob | quote }}
+---
+{{- end }}
+{{- if $backup.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: learnhub-database-backup
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: learnhub-database-backup
+spec:
+  schedule: "15 16 * * 1-5"
+  timeZone: "Asia/Dhaka"
+  suspend: {{ $backup.suspended }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 2100
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: learnhub
+            app.kubernetes.io/component: database-backup
+        spec:
+          serviceAccountName: learnhub-database-backup
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            fsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: {{ $backup.workSize | quote }}
+            {{- include "learnhub.dataJobIdentity" . | nindent 12 }}
+          initContainers:
+            - name: backup-prepare
+              image: {{ $image | quote }}
+              args: ["backup-prepare"]
+              securityContext:
+                {{- include "learnhub.dataJobSecurity" . | nindent 16 }}
+              resources:
+                requests: {cpu: 25m, memory: 64Mi}
+                limits: {cpu: 100m, memory: 128Mi}
+              env:
+                {{- include "learnhub.dataJobEnv" . | nindent 16 }}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+            - name: backup-postgres
+              image: {{ .Values.images.postgres | quote }}
+              command: ["/bin/bash", "-ec"]
+              args:
+                - |
+                  [[ ! -e /work/skip ]] || exit 0
+                  trap 'result=$?; if (( result != 0 )); then printf "{\"job_name\":\"%s\",\"status\":\"failed\",\"exit_code\":%d,\"timestamp\":\"%s\"}\n" "$JOB_NAME" "$result" "$(date -u +%FT%TZ)"; fi' EXIT
+                  umask 007
+                  PGPASSWORD="$USERS_DB_PASSWORD" pg_dump -h postgres -U learnhub_users -Fc -f /work/postgres/users_db.dump users_db
+                  PGPASSWORD="$COURSES_DB_PASSWORD" pg_dump -h postgres -U learnhub_courses -Fc -f /work/postgres/courses_db.dump courses_db
+                  PGPASSWORD="$ENROLLMENTS_DB_PASSWORD" pg_dump -h postgres -U learnhub_enrollments -Fc -f /work/postgres/enrollment_db.dump enrollment_db
+                  chmod g+r /work/postgres/*.dump
+              securityContext:
+                {{- include "learnhub.dataJobSecurity" . | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 48Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+              env:
+                {{- include "learnhub.dataJobEnv" . | nindent 16 }}
+                {{- range $service := list "users" "courses" "enrollments" }}
+                - name: {{ upper $service }}_DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ index $.Values.existingSecrets $service | quote }}
+                      key: password
+                {{- end }}
+              volumeMounts:
+                - {name: work, mountPath: /work}
+            - name: backup-mongodb
+              image: {{ .Values.images.mongodb | quote }}
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  [ ! -e /work/skip ] || exit 0
+                  trap 'result=$?; if [ "$result" -ne 0 ]; then printf "{\"job_name\":\"%s\",\"status\":\"failed\",\"exit_code\":%d,\"timestamp\":\"%s\"}\n" "$JOB_NAME" "$result" "$(date -u +%FT%TZ)"; fi' EXIT
+                  umask 007
+                  mongodump --host mongodb --db notifications_db --authenticationDatabase notifications_db \
+                    --username learnhub_notifications --password "$NOTIFICATIONS_DB_PASSWORD" \
+                    --archive=/work/mongodb/notifications_db.archive.gz --gzip
+                  chmod g+r /work/mongodb/notifications_db.archive.gz
+              securityContext:
+                {{- include "learnhub.dataJobSecurity" . | nindent 16 }}
+                runAsUser: 999
+                runAsGroup: 65532
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 200m, memory: 160Mi}
+              env:
+                {{- include "learnhub.dataJobEnv" . | nindent 16 }}
+                - name: NOTIFICATIONS_DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.existingSecrets.notifications | quote }}
+                      key: password
+              volumeMounts:
+                - {name: work, mountPath: /work}
+          containers:
+            - name: database-backup
+              image: {{ $image | quote }}
+              args: ["database-backup"]
+              securityContext:
+                {{- include "learnhub.dataJobSecurity" . | nindent 16 }}
+              resources:
+                requests: {cpu: 50m, memory: 96Mi}
+                limits: {cpu: 250m, memory: 192Mi}
+              volumeMounts:
+                {{- include "learnhub.dataJobMounts" . | nindent 16 }}
+              env:
+                {{- include "learnhub.dataJobEnv" . | nindent 16 }}
+                - name: BACKUP_BUCKET
+                  value: {{ required "Set dataJobs.databaseBackup.bucket" $backup.bucket | quote }}
+{{- end }}
+{{- end }}

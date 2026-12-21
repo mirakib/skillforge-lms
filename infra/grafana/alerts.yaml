@@ -52,6 +52,14 @@ rules:
         0 * sum(count_over_time({cluster="@cluster@",service="frontend",scope="api"} | json | __error__="" | status=~"[2-5].." [15m]))
       ) /
       (sum(count_over_time({cluster="@cluster@",service="frontend",scope="api"} | json | __error__="" | status=~"[2-5].." [15m])) >= 5)
+  - id: enrollment-export-failed
+    title: Enrollment export failed
+    prod_only: true
+    source: loki
+    pending: 0s
+    condition: $A > 0
+    query: >-
+      sum by (job_name) (count_over_time({cluster="@cluster@",service="enrollment-export"} | json | __error__="" | status="failed" [5m]))
   - id: backup-started
     title: Database backup started
     backup: true

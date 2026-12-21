@@ -1,0 +1,24 @@
+bundle:
+  name: learnhub-data-jobs
+
+resources:
+  jobs:
+    check_raw_day:
+      name: learnhub-check-raw-day
+      max_concurrent_runs: 1
+      timeout_seconds: 900
+      parameters:
+        - name: file
+          default: ""
+        - name: sha256
+          default: ""
+        - name: rows
+          default: "0"
+      tasks:
+        - task_key: validate_enrollment_file
+          notebook_task:
+            notebook_path: ./check_raw_day.py
+
+targets:
+  prod:
+    default: true

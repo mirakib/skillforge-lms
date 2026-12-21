@@ -1,8 +1,7 @@
 locals {
   project_buckets = {
-    releases = "${local.prefix}-s3-releases"
-    raw      = "${local.prefix}-s3-data-raw"
-    backups  = "${local.prefix}-s3-backup"
+    raw     = "${local.prefix}-s3-data-raw"
+    backups = "${local.prefix}-s3-backup"
   }
 }
 
@@ -31,17 +30,6 @@ resource "aws_s3_bucket_ownership_controls" "project" {
 
   rule {
     object_ownership = "BucketOwnerEnforced"
-  }
-}
-
-resource "aws_s3_bucket_versioning" "project" {
-  # Run Command retrieves the release bundle by its S3 object version ID.
-  for_each = var.create_deployment_document ? toset(["releases"]) : toset([])
-
-  bucket = aws_s3_bucket.project[each.key].id
-
-  versioning_configuration {
-    status = "Enabled"
   }
 }
 

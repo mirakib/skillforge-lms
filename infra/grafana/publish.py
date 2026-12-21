@@ -132,7 +132,7 @@ def rule_payloads(config, sources, org_id, holidays):
         cluster = f"learnhub-{environment}"
         for definition in definitions:
             is_backup = definition.get("backup", False)
-            if is_backup and environment != "prod":
+            if (is_backup or definition.get("prod_only", False)) and environment != "prod":
                 continue
             query = definition["query"].replace("@cluster@", cluster)
             data = [data_query("A", sources[definition.get("source", "prometheus")], query)]

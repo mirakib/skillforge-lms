@@ -95,3 +95,24 @@ bootstrap:
   enabled: true
   # Increment when deliberately changing the Job template or bootstrap SQL.
   revision: 1
+
+dataJobs:
+  enabled: false
+  image: ""
+  region: ap-southeast-1
+  excludedDates: []
+  enrollmentExport:
+    enabled: true
+    suspended: true
+    bucket: ""
+    fromUtc: ""
+    databaseSecret: learnhub-enrollment-export-db
+    databricksWorkspace: ""
+    databricksVolume: ""
+    databricksTokenParameter: ""
+    databricksValidationJob: ""
+  databaseBackup:
+    enabled: true
+    suspended: true
+    bucket: ""
+    workSize: 4Gi

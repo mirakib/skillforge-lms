@@ -30,23 +30,6 @@ locals {
 
 data "aws_iam_policy_document" "s3_endpoint" {
   statement {
-    sid       = "ReadVersionedReleaseBundles"
-    actions   = ["s3:GetObjectVersion"]
-    resources = ["${aws_s3_bucket.project["releases"].arn}/releases/*"]
-
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:PrincipalArn"
-      values   = [aws_iam_role.node.arn]
-    }
-  }
-
-  statement {
     sid       = "DownloadECRImageLayers"
     actions   = ["s3:GetObject"]
     resources = ["arn:${local.partition}:s3:::prod-${var.aws_region}-starport-layer-bucket/*"]
@@ -114,6 +97,52 @@ data "aws_iam_policy_document" "s3_endpoint" {
         test     = "ArnEquals"
         variable = "aws:PrincipalArn"
         values   = [statement.value.role]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.enable_data_jobs ? [aws_s3_bucket.project["raw"].arn] : []
+
+    content {
+      actions   = ["s3:ListBucket"]
+      resources = [statement.value]
+
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [aws_iam_role.data_job["enrollment-export"].arn]
+      }
+
+      condition {
+        test     = "StringLike"
+        variable = "s3:prefix"
+        values   = ["enrollments/*"]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.data_jobs
+
+    content {
+      actions   = statement.value.actions
+      resources = statement.value.objects
+
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [aws_iam_role.data_job[statement.key].arn]
       }
     }
   }

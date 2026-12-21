@@ -15,16 +15,8 @@ output "deployment_parameter" {
   value = aws_ssm_parameter.deployment.name
 }
 
-output "deployment_document" {
-  value = one(aws_ssm_document.deploy[*].name)
-}
-
 output "deployment_log_group" {
   value = aws_cloudwatch_log_group.deployment.name
-}
-
-output "release_bucket" {
-  value = aws_s3_bucket.project["releases"].bucket
 }
 
 output "operator_role_arn" {

@@ -93,19 +93,11 @@ variable "operator_principal_arn" {
   }
 }
 
-variable "create_deployment_document" {
-  type        = bool
-  default     = false
-  nullable    = false
-  description = "Enable the custom SSM Run Command path after Academy approval for document management and version-specific S3 reads. The default uses Session Manager."
-}
-
 variable "github" {
   type = object({
-    oidc_provider_arn      = string
-    repository             = string
-    publish_branch         = optional(string, "main")
-    production_environment = optional(string, "production")
+    oidc_provider_arn = string
+    repository        = string
+    publish_branch    = optional(string, "main")
   })
   default     = null
   description = "An approved, existing GitHub OIDC provider and the exact private repository."
@@ -114,10 +106,9 @@ variable "github" {
     condition = var.github == null ? true : (
       can(regex("^arn:aws:iam::${var.aws_account_id}:oidc-provider/token\\.actions\\.githubusercontent\\.com$", var.github.oidc_provider_arn)) &&
       can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github.repository)) &&
-      can(regex("^[A-Za-z0-9_./-]+$", var.github.publish_branch)) &&
-      can(regex("^[A-Za-z0-9_.-]+$", var.github.production_environment))
+      can(regex("^[A-Za-z0-9_./-]+$", var.github.publish_branch))
     )
-    error_message = "Supply an exact GitHub provider ARN, owner/repository, publish branch and deployment environment."
+    error_message = "Supply an exact GitHub provider ARN, owner/repository, and publish branch."
   }
 }
 
