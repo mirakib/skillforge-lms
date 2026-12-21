@@ -18,6 +18,9 @@ from urllib.request import Request, urlopen
 from release import SERVICES, validate
 
 
+COURSES_DRILL_PATH = "/health/learnhub-rollback-drill"
+
+
 def github(path, payload=None, missing_ok=False):
     request = Request(
         f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/"
@@ -168,7 +171,7 @@ def preflight(target):
         smoke(target)
     else:
         probe("/health/live", reachability_only=True)
-    if target == "dev":
+    if target == "dev" and os.environ.get("PREFLIGHT_ONLY") != "true":
         account = os.environ["AWS_ACCOUNT_ID"]
         region = os.environ["AWS_REGION"]
         if not account.isdecimal() or len(account) != 12 or region != "ap-southeast-1":
@@ -217,13 +220,74 @@ def promote(target, manifest):
     output("candidate", write_file(target, content, f"Deploy LearnHub {manifest['release_tag']} to {target}", expected))
 
 
+def rehearse_prod(target):
+    if target != "production":
+        raise ValueError("The Courses readiness drill requires the production target.")
+    previous = read_file(target)
+    dev = read_file("dev")
+    if not previous or previous["sha"] != os.environ["PREVIOUS"]:
+        raise ValueError("The healthy PROD recovery point changed after preflight.")
+    if not dev or dev["sha"] != os.environ["VERIFIED_DEV_RECORD"]:
+        raise ValueError("The DEV baseline changed after verification.")
+
+    baseline = json.loads(base64.b64decode(previous["content"]))
+    verified_dev = json.loads(base64.b64decode(dev["content"]))
+    if baseline["values"]["images"] != verified_dev["values"]["images"]:
+        raise ValueError("The drill requires the same eight verified image digests in DEV and PROD.")
+
+    values = baseline["values"]
+    rollouts = values.setdefault("rollouts", {})
+    courses = rollouts.setdefault("courses", {})
+    courses["rollingUpdate"] = {"maxSurge": 1, "maxUnavailable": 0}
+    courses["readinessPath"] = COURSES_DRILL_PATH
+    baseline["chart_revision"] = verified_dev["chart_revision"]
+    baseline["deployment"] = f"{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+    content = base64.b64encode((json.dumps(baseline, indent=2) + "\n").encode()).decode()
+    output("candidate", write_file(target, content, "Rehearse LearnHub PROD Courses readiness failure", previous["sha"]))
+
+
 def smoke(target):
     probe("/", "/health/live", "/api/courses/catalog")
     if target == "dev":
         subprocess.run(["python3", "tests/smoke.py"], check=True, timeout=180)
 
 
+def verify_prod_rehearsal(target, sha):
+    if target != "production":
+        raise ValueError("PROD rehearsal verification requires the production target.")
+    deadline = time.monotonic() + 180
+    stalled_since = None
+    while time.monotonic() < deadline:
+        if (read_file(target) or {}).get("sha") != sha:
+            raise ValueError("The PROD desired record changed during the readiness drill.")
+        try:
+            courses = next(item for item in workloads(target) if item["metadata"]["name"] == "courses")
+        except (StopIteration, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            time.sleep(5)
+            continue
+        spec, state = courses["spec"], courses.get("status", {})
+        path = spec["template"]["spec"]["containers"][0]["readinessProbe"]["httpGet"]["path"]
+        if path == COURSES_DRILL_PATH and state.get("observedGeneration", 0) >= courses["metadata"]["generation"]:
+            replicas = state.get("replicas", 0)
+            updated = state.get("updatedReplicas", 0)
+            ready = state.get("readyReplicas", 0)
+            available = state.get("availableReplicas", 0)
+            print(f"Courses rollout: {replicas=} {updated=} {ready=} {available=} readiness_path={path}", flush=True)
+            if available < 1:
+                raise ValueError("PROD Courses lost availability. Triggering immediate Git rollback.")
+            if replicas == 2 and updated == 1 and ready == 1:
+                stalled_since = stalled_since if stalled_since is not None else time.monotonic()
+                if time.monotonic() - stalled_since >= 35:
+                    raise ValueError("PROD Courses candidate stayed unready while the previous replica served. Triggering Git rollback.")
+            else:
+                stalled_since = None
+        time.sleep(5)
+    raise ValueError("The expected PROD readiness failure was not confirmed before the deadline. Restoring the recovery point.")
+
+
 def verify(target, sha):
+    if os.environ.get("PROD_REHEARSAL") == "true":
+        verify_prod_rehearsal(target, sha)
     release = json.loads(base64.b64decode(read_blob(sha)))
     deadline = time.monotonic() + 15 * 60
     while time.monotonic() < deadline:
@@ -263,7 +327,7 @@ def rollback(target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preflight", "promote", "verify", "rollback"))
+    parser.add_argument("action", choices=("preflight", "promote", "rehearse-prod", "verify", "rollback"))
     parser.add_argument("target", choices=("dev", "production"))
     parser.add_argument("argument", nargs="?")
     args = parser.parse_args()
@@ -272,6 +336,8 @@ def main():
     try:
         if args.action == "promote":
             promote(args.target, json.loads(Path(args.argument).read_text(encoding="utf-8")))
+        elif args.action == "rehearse-prod":
+            rehearse_prod(args.target)
         elif args.action == "verify":
             verify(args.target, args.argument)
         elif args.action == "preflight":
