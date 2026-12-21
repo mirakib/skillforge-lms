@@ -416,7 +416,7 @@ For the GitOps rollout, install Argo CD Core and manually run the workflow on `m
 
 ### Manual PROD maintenance
 
-Use Session Manager for host administration and the private verification connection. The current release path uses Argo CD Core with `create_deployment_document = false`. For a manual recovery installation that Argo has not adopted, use the shared chart with the [PROD values](../infra/helm/learnhub/values-prod.yaml), eight approved ECR digests, and workload Secrets provisioned from Parameter Store. The node bootstrap configures ECR authentication. The optional Run Command design requires separate Academy permission for the custom SSM document and version-specific release bundle reads.
+Use Session Manager for host administration and the private verification connection. Argo CD Core syncs the Git release record and pulls the pinned ECR images. For a manual recovery installation that Argo has yet to adopt, use the shared chart with the [PROD values](../infra/helm/learnhub/values-prod.yaml), eight approved ECR digests, and workload Secrets provisioned from Parameter Store. The node bootstrap configures ECR authentication.
 
 The current PROD ingress uses HTTP on the current public EC2 address for allowed client source ranges. After a scheduled restart, check the new address and test `/`, `/health/live`, and `/api/courses/catalog` from an allowed client. The workflow resolves that address on each run. Update `PROD_INSTANCE_ID` and the runner tunnel target if Terraform replaces the instance. [PROD connection checks](argo-deployment.md#common-results-and-fixes)
 

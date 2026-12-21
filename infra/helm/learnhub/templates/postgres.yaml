@@ -18,7 +18,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/postgres-access: {{ .Files.Get "files/pg_hba.conf" | sha256sum | quote }}
+        checksum/postgres-access: {{ include "learnhub.postgresAccess" . | sha256sum | quote }}
       labels:
         app.kubernetes.io/name: learnhub
         app.kubernetes.io/component: postgres

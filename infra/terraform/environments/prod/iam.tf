@@ -37,13 +37,17 @@ data "aws_iam_policy_document" "node" {
   statement {
     sid       = "PullLearnHubImages"
     actions   = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
-    resources = [for repository in aws_ecr_repository.service : repository.arn]
+    resources = concat([for repository in aws_ecr_repository.service : repository.arn], aws_ecr_repository.data_jobs[*].arn)
   }
 
-  statement {
-    sid       = "ReadPinnedReleaseObjects"
-    actions   = ["s3:GetObjectVersion"]
-    resources = ["${aws_s3_bucket.project["releases"].arn}/releases/*"]
+  dynamic "statement" {
+    for_each = var.enable_data_jobs ? [1] : []
+
+    content {
+      sid       = "AssumeDataJobRoles"
+      actions   = ["sts:AssumeRole"]
+      resources = [for role in aws_iam_role.data_job : role.arn]
+    }
   }
 
   statement {
@@ -113,34 +117,6 @@ resource "aws_iam_role" "operator" {
   tags                 = { Name = "${local.prefix}-role-operator" }
 }
 
-data "aws_iam_policy_document" "deploy" {
-  count = var.create_deployment_document ? 1 : 0
-
-  statement {
-    sid       = "RunOnlyLearnHubDeploymentDocument"
-    actions   = ["ssm:SendCommand"]
-    resources = [module.node.arn, aws_ssm_document.deploy[0].arn]
-  }
-
-  statement {
-    sid       = "ReadCommandInvocationStatus"
-    actions   = ["ssm:GetCommandInvocation"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid       = "CheckManagedNodeReachability"
-    actions   = ["ssm:DescribeInstanceInformation"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid       = "ReadLearnHubDeploymentDocument"
-    actions   = ["ssm:DescribeDocument"]
-    resources = [aws_ssm_document.deploy[0].arn]
-  }
-}
-
 data "aws_iam_policy_document" "publish" {
   statement {
     sid       = "ECRRegistryAuthentication"
@@ -154,18 +130,13 @@ data "aws_iam_policy_document" "publish" {
       "ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload",
       "ecr:DescribeImages", "ecr:DescribeImageScanFindings", "ecr:GetDownloadUrlForLayer", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart",
     ]
-    resources = [for repository in aws_ecr_repository.service : repository.arn]
+    resources = concat([for repository in aws_ecr_repository.service : repository.arn], aws_ecr_repository.data_jobs[*].arn)
   }
 
-  statement {
-    sid       = "PublishReleaseBundles"
-    actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.project["releases"].arn}/releases/*"]
-  }
 }
 
 data "aws_iam_policy_document" "operator" {
-  source_policy_documents = concat(data.aws_iam_policy_document.deploy[*].json, [data.aws_iam_policy_document.publish.json])
+  source_policy_documents = [data.aws_iam_policy_document.publish.json]
 
   statement {
     sid     = "StartLearnHubSession"
@@ -192,7 +163,7 @@ data "aws_iam_policy_document" "operator" {
   statement {
     sid       = "SeedLearnHubParameters"
     actions   = ["ssm:AddTagsToResource", "ssm:PutParameter"]
-    resources = local.secret_parameter_arns
+    resources = concat(local.secret_parameter_arns, var.enable_data_jobs ? [local.databricks_token_arn] : [])
   }
 
   statement {
@@ -215,10 +186,9 @@ resource "aws_iam_role_policy" "operator" {
 }
 
 locals {
-  github_subjects = var.github == null ? {} : merge(
-    { publish = "repo:${var.github.repository}:ref:refs/heads/${var.github.publish_branch}" },
-    var.create_deployment_document ? { deploy = "repo:${var.github.repository}:environment:${var.github.production_environment}" } : {},
-  )
+  github_subjects = var.github == null ? {} : {
+    publish = "repo:${var.github.repository}:ref:refs/heads/${var.github.publish_branch}"
+  }
 }
 
 data "aws_iam_policy_document" "github_trust" {
@@ -260,5 +230,5 @@ resource "aws_iam_role_policy" "github" {
 
   name   = "${local.prefix}-policy-ci-${each.key}"
   role   = each.value.name
-  policy = each.key == "publish" ? data.aws_iam_policy_document.publish.json : data.aws_iam_policy_document.deploy[0].json
+  policy = data.aws_iam_policy_document.publish.json
 }

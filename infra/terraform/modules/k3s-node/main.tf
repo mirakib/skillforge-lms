@@ -17,30 +17,6 @@ variable "bootstrap_script" { type = string }
 variable "deploy_script" { type = string }
 variable "storage_class" { type = string }
 
-data "aws_ami" "ubuntu" {
-  owners = ["099720109477"]
-
-  filter {
-    name   = "image-id"
-    values = [var.ami_id]
-  }
-
-  filter {
-    name   = "architecture"
-    values = ["x86_64"]
-  }
-
-  filter {
-    name   = "root-device-type"
-    values = ["ebs"]
-  }
-
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/*/ubuntu-noble-24.04-amd64-server-*"]
-  }
-}
-
 locals {
   user_data = base64gzip(templatefile("${path.module}/cloud-init.yaml.tftpl", {
     bootstrap_config = base64encode(var.bootstrap_config)
@@ -51,7 +27,7 @@ locals {
 }
 
 resource "aws_instance" "this" {
-  ami                         = data.aws_ami.ubuntu.id
+  ami                         = var.ami_id
   instance_type               = "t3a.medium"
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [var.security_group_id]

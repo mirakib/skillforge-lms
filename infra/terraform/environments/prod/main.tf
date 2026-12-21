@@ -23,13 +23,38 @@ module "network" {
   https_cidrs       = coalesce(var.network.web_ingress_cidrs, var.ingress == null ? toset([]) : var.ingress.approved_cidrs)
 }
 
+# Resolve the AMI independently of policy updates that must precede node creation.
+data "aws_ami" "ubuntu" {
+  owners = ["099720109477"]
+
+  filter {
+    name   = "image-id"
+    values = [var.node.ami_id]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+
+  filter {
+    name   = "root-device-type"
+    values = ["ebs"]
+  }
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/*/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+
 module "node" {
   source = "../../modules/k3s-node"
 
   name                  = local.node_name
   volume_name           = "${local.prefix}-ebs-root-01"
   tags                  = module.naming.tags
-  ami_id                = var.node.ami_id
+  ami_id                = data.aws_ami.ubuntu.id
   root_volume_gib       = var.node.root_volume_gib
   subnet_id             = module.network.public_subnet_id
   security_group_id     = module.network.node_security_group_id

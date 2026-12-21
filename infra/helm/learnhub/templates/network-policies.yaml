@@ -259,3 +259,95 @@ spec:
       ports:
         - protocol: TCP
           port: 5672
+{{- if .Values.dataJobs.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: data-job-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [enrollment-export, database-backup]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: learnhub
+              app.kubernetes.io/component: postgres
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-data-jobs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: learnhub
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [enrollment-export, database-backup]
+      ports:
+        - {protocol: TCP, port: 5432}
+{{- if .Values.dataJobs.databaseBackup.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database-backup-to-mongodb
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: database-backup
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: learnhub
+              app.kubernetes.io/component: mongodb
+      ports:
+        - {protocol: TCP, port: 27017}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongodb-from-database-backup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: learnhub
+      app.kubernetes.io/component: mongodb
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: learnhub
+              app.kubernetes.io/component: database-backup
+      ports:
+        - {protocol: TCP, port: 27017}
+{{- end }}
+{{- end }}

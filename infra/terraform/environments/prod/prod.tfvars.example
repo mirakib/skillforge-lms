@@ -3,14 +3,13 @@ aws_region             = "ap-southeast-1"
 operator_principal_arn = "arn:aws:iam::REPLACE_WITH_ASSIGNED_ACCOUNT_ID:user/REPLACE_WITH_YOUR_IAM_USER"
 
 # Use Session Manager. Enable the custom Run Command path only with Academy approval.
-create_deployment_document = false
 
 network = {
   availability_zone = "ap-southeast-1a" # Confirm t3a.medium is offered in the assigned account's AZ.
   vpc_cidr          = "10.0.0.0/18"
   subnet_new_bits   = 6
   subnet_number     = 0
-  # web_ingress_cidrs = [0.0.0.0/32"] # Optional allowlist for TCP 80 and 443.
+  web_ingress_cidrs = ["103.197.206.18/32"] # Add other approved TCP 80 and 443 sources here.
 }
 
 node = {
@@ -42,5 +41,4 @@ schedule = {
 #   oidc_provider_arn      = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
 #   repository             = "OWNER/REPOSITORY"
 #   publish_branch         = "main"
-#   production_environment = "production"
 # }

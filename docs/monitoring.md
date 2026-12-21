@@ -291,7 +291,7 @@ Route for every entry below is **LearnHub Operator Email**.
 | Prometheus Explore | The four LearnHub scrape jobs return `up=1` for each cluster during its monitoring window. |
 | Loki Explore | Both clusters return timestamped structured application events. |
 | Dashboard | The eight expected workloads appear in each readiness view. PROD stays within the 4 GB instance’s resource capacity. |
-| Alerts | The alert group has 31 rules and uses the two expected email contact points. Check rule state and notification history separately when validating delivery. |
+| Alerts | The alert group has 32 rules and uses the two expected email contact points. Check rule state and notification history separately when validating delivery. |
 | PROD backup | Compare the matching run ID and UTC timestamps in the status file and Loki after a scheduled backup. |
 
 **Prometheus Explore**
@@ -435,6 +435,8 @@ sudo tail /var/log/learnhub/backup-status.jsonl
 - Alloy uses the embedded timestamp and discards file events older than 20 minutes before sending. Each backup rule uses a five-minute window. Grafana’s storage retention is configured separately.
 - A completed backup run produces `started` and one of `succeeded` or `failed`. A timeout produces a nonzero exit code. If the entire node stops reporting, the collector availability rules cover that signal.
 - Match the successful run to the dated private S3 manifest and its three PostgreSQL dumps and MongoDB archive. The 17 December invocation verified upload. Use the isolated restore drill to verify usability and measure recovery. [Backup evidence task #660834](https://redmine.bjitgroup.com/issues/660834) · [Backup decision](adr/0011-prod-backup-schedule-and-status.md)
+
+PROD Alloy also accepts structured events from the Kubernetes backup and enrollment export jobs. The existing backup rules cover the backup's start and terminal events. **PROD Enrollment export failed** routes an export failure event to the operator email during the PROD alert window. Use Kubernetes Job status and events to diagnose failures that happen before a pod can log, including an image pull error. [Data jobs runbook](data-jobs.md)
 
 ## Validate or roll back
 
