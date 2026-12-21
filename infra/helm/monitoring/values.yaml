@@ -181,6 +181,11 @@ alloy:
             regex = "up|probe_success|probe_duration_seconds|probe_http_status_code"
             action = "keep"
           }
+          rule {
+            target_label = "job"
+            replacement = "learnhub-catalog-probe"
+            action = "replace"
+          }
         }
 
         discovery.kubernetes "app_pods" {
