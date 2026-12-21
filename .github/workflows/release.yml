@@ -3,6 +3,9 @@ name: LearnHub ECR Release
 on:
   workflow_call:
     inputs:
+      version:
+        required: true
+        type: string
       services:
         required: true
         type: string
@@ -19,6 +22,9 @@ on:
         required: true
       aws_secret:
         required: true
+    outputs:
+      artifact_url:
+        value: ${{ jobs.release.outputs.artifact_url }}
 
 permissions:
   actions: read
@@ -33,7 +39,9 @@ jobs:
     env:
       AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
       AWS_REGION: ${{ vars.AWS_REGION }}
-      RELEASE_TAG: release-${{ github.run_number }}
+      RELEASE_TAG: ${{ inputs.version }}
+    outputs:
+      artifact_url: ${{ steps.evidence.outputs.artifact-url }}
     steps:
       - name: Check Out Release Source
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -83,14 +91,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version_pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          [[ "$RELEASE_TAG" =~ $version_pattern ]]
           ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"
           if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
             -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null; then
+            [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]
             [[ $(gh api "$ref" --jq .object.sha) == "$GITHUB_SHA" ]]
           fi
           printf '### ECR Release %s\n\nVerified all eight image digests. The release artifact contains the manifest and SBOMs.\n' \
             "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Release Manifest and SBOMs
+        id: evidence
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: learnhub-published-release

@@ -5,16 +5,18 @@ on:
     inputs:
       dependency_scan:
         type: boolean
-        default: false
+        default: true
       source_scan:
         type: boolean
-        default: false
+        default: true
       secret_scan:
         type: boolean
-        default: false
+        default: true
     outputs:
       findings:
         value: ${{ jobs.scan.outputs.findings }}
+      report_url:
+        value: ${{ jobs.scan.outputs.report_url }}
 
 permissions:
   contents: read
@@ -26,7 +28,11 @@ jobs:
     timeout-minutes: 20
     outputs:
       findings: ${{ steps.summary.outputs.findings }}
+      report_url: ${{ steps.report.outputs.artifact-url }}
     steps:
+      - name: Prepare Security Evidence Directory
+        run: mkdir -p "$RUNNER_TEMP/learnhub-security"
+
       - name: Check Out Source and Git History
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         if: inputs.dependency_scan || inputs.source_scan || inputs.secret_scan
@@ -35,25 +41,34 @@ jobs:
           persist-credentials: false
 
       - name: Scan Dependencies with Trivy
+        id: dependency
         if: inputs.dependency_scan
         run: |
           bash infra/ci/scanners.sh trivy
-          "$RUNNER_TEMP/bin/trivy" fs --scanners vuln --severity CRITICAL --format json \
+          "$RUNNER_TEMP/bin/trivy" fs --scanners vuln --format json \
             --output "$RUNNER_TEMP/dependency.json" services
-          jq '[.Results[]? | .Target as $file | .Vulnerabilities[]? |
+          jq '[.Results[]? | .Target as $file | .Vulnerabilities[]? | {target:$file,
+            id:.VulnerabilityID, severity:.Severity, package:.PkgName,
+            installed:.InstalledVersion, fixed:.FixedVersion}] | unique' \
+            "$RUNNER_TEMP/dependency.json" > "$RUNNER_TEMP/learnhub-security/dependency.json"
+          jq '[.Results[]? | .Target as $file | .Vulnerabilities[]? | select(.Severity == "CRITICAL") |
             ["dependency", $file, .VulnerabilityID, .PkgName, .InstalledVersion]]' \
             "$RUNNER_TEMP/dependency.json" > "$RUNNER_TEMP/findings-dependency.json"
 
       - name: Scan Application Code with Semgrep
+        id: source
         if: inputs.source_scan
         run: |
           pipx run --spec semgrep==1.189.0 semgrep scan --config p/security-audit \
             --strict --metrics off --disable-version-check --json --output "$RUNNER_TEMP/source.json" services
+          jq '[.results[] | {id:.check_id, severity:.extra.severity, target:.path, line:.start.line}] | unique' \
+            "$RUNNER_TEMP/source.json" > "$RUNNER_TEMP/learnhub-security/source.json"
           jq '[.results[] | select(.extra.severity == "ERROR" or .extra.severity == "CRITICAL") |
             ["source", .check_id, .path, (.start.line | tostring)]]' \
             "$RUNNER_TEMP/source.json" > "$RUNNER_TEMP/findings-source.json"
 
       - name: Scan Git History with Gitleaks
+        id: secret
         if: inputs.secret_scan
         run: |
           bash infra/ci/scanners.sh gitleaks
@@ -61,16 +76,41 @@ jobs:
           "$RUNNER_TEMP/bin/gitleaks" git --redact=100 --exit-code 10 \
             --report-format json --report-path "$RUNNER_TEMP/secrets.json" . || status=$?
           if [[ "$status" == 10 ]]; then
+            jq '[.[] | {id:.RuleID, target:.File, line:.StartLine, fingerprint:.Fingerprint}] | unique' \
+              "$RUNNER_TEMP/secrets.json" > "$RUNNER_TEMP/learnhub-security/secret.json"
             jq '[.[] | ["secret", .RuleID, .Fingerprint]]' \
               "$RUNNER_TEMP/secrets.json" > "$RUNNER_TEMP/findings-secret.json"
           elif [[ "$status" != 0 ]]; then
             exit "$status"
+          else
+            printf '[]\n' > "$RUNNER_TEMP/learnhub-security/secret.json"
           fi
 
       - name: Collect Findings for Review
         id: summary
+        if: always()
         run: |
           findings=$(find "$RUNNER_TEMP" -maxdepth 1 -name 'findings-*.json' -exec cat {} + |
             jq -cs 'add // [] | unique')
           printf 'findings=%s\n' "$findings" >> "$GITHUB_OUTPUT"
           printf 'Source security findings requiring review: %s\n' "$(jq length <<< "$findings")"
+
+      - name: Record Source Scan Outcomes
+        if: always()
+        env:
+          DEPENDENCY: ${{ steps.dependency.outcome }}
+          SOURCE: ${{ steps.source.outcome }}
+          SECRET: ${{ steps.secret.outcome }}
+        run: |
+          jq -n --arg dependency "$DEPENDENCY" --arg source "$SOURCE" --arg secret "$SECRET" \
+            '{dependency:$dependency, source:$source, secret:$secret}' > "$RUNNER_TEMP/learnhub-security/status.json"
+
+      - name: Save Source Security Reports
+        id: report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-source-security
+          path: ${{ runner.temp }}/learnhub-security/
+          if-no-files-found: error
+          overwrite: true

@@ -1,6 +1,6 @@
 # Run and deploy LearnHub
 
-**Version 2.0 · 18 December 2026 · Checkpoint 3 operational update**
+**Version 2.1 · 21 December 2026 · Manual versioned release workflow**
 
 | I want to | Start here |
 |---|---|
@@ -17,7 +17,7 @@
 ### Before you start
 
 - [ ] Put the app or chart changes you want to deploy on **`main`**. The manual run takes its source from the selected branch.
-- [ ] Sign in with repository write access. Deployments and security decisions require the **repository owner**. The owner of this repository is **`mirakib`**.
+- [ ] Sign in as the **repository owner** to request a release, deploy it, or record a security decision. The owner is **`mirakib`**.
 - [ ] For a deployment, check that the WSL GitHub runner is **online**. The required runner labels are **`learnhub-dev`** and **`learnhub-prod-verify`** for the respective environments.
 - [ ] For PROD, confirm the EC2 instance in **`PROD_INSTANCE_ID`** is running and the runner's private Kubernetes connection is available. The configured weekday schedule is **09:00–17:00 Asia/Dhaka**, with configured holidays excluded.
 - [ ] For a first-time setup, complete the [GitHub configuration](#configure-github-variables-and-secrets) and [cluster setup](#one-time-cluster-and-runner-setup).
@@ -25,8 +25,8 @@
 ### Start a run from GitHub
 
 1. Open the workflow page, click **Run workflow**, and select **`main`**. [GitHub manual-run instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow#running-a-workflow)
-2. Choose **`build`** for a new release and leave **Review Run ID for Proceed or Abort** and **Reason for Proceeding or Aborting** blank.
-3. Choose an option under **Deployment After Release Verification**. Select the optional scans you want to run.
+2. Choose **`build`**, enter an unused **Release Version** such as `v1.0.0`, and leave the review fields blank. Use `vMAJOR.MINOR.PATCH`.
+3. Choose an option under **Deployment After Release Verification**. All four security scans are enabled by default. Adjust the scan inputs only when the release review calls for it.
 4. Click **Run workflow** at the bottom of the form. Open the new run and follow its **Summary** and job results.
 
 | Goal | **Mode** | **Deployment After Release Verification** | Expected result |
@@ -41,20 +41,20 @@
 | GitHub form field | **Input key** | Default |
 |---|---|---|
 | **Build or Review a Held Release** | **`mode`** | `build` |
+| **Release Version** | **`version`** | Blank. Required for `build`. |
 | **Review Run ID for Proceed or Abort** | **`review_run`** | Blank |
 | **Reason for Proceeding or Aborting** | **`review_reason`** | Blank |
 | **Deployment After Release Verification** | **`deployment`** | `publish-only` |
 
-| Optional checkbox | Input key | What runs when selected |
+| Security checkbox | Input key | What runs when enabled |
 |---|---|---|
-| **Scan Dependencies** | `dependency_scan` | Trivy checks the source dependencies for critical vulnerabilities. |
+| **Scan Dependencies** | `dependency_scan` | Trivy reports vulnerabilities by severity. Critical findings go to review. |
 | **Scan Application Source** | `source_scan` | Semgrep checks the application source. Findings classified as error or critical go to review. |
 | **Scan for Secrets with Gitleaks** | `secret_scan` | Gitleaks checks Git history. Review data includes rule IDs and fingerprints. |
-| **Scan Container Images** | `image_scan` | Trivy checks the full release image set, including reused ECR images, for critical vulnerabilities. Run this option on `main`. |
+| **Scan Container Images** | `image_scan` | Trivy checks all eight release images, including reused ECR digests. Reports include all detected severities. Critical findings go to review. |
 
-- All four scan inputs default to **unchecked**. Select all four to run every supported security scan.
 - Launch a new manual run to change inputs. GitHub's **Re-run jobs** reuses the original inputs and commit.
-- A pull request to `main` or a push to a feature branch runs the applicable service checks. A push or merge to `main` runs the **publish-only** path. Select `dev` or `dev-and-prod` in a manual run to deploy.
+- Pull requests and pushes, including merges to `main`, run CI and source security scans. CI scans affected container images when it can access the DHI bases. Fork PRs run the service and source checks using the permissions available to the PR. Publishing and deployment start with a manual run on `main`.
 
 ## Follow the run
 
@@ -62,11 +62,12 @@
 |---|---|---|
 | **Plan CI Run** | Compares the source with the previous release and selects service checks and images. Missing ECR images are also selected. The first publish builds or pulls all eight images. | `Images selected for publishing` in the plan log. |
 | **Service Checks** | Checks the selected application code. | The matrix can skip when there are no app changes to test. |
-| **Optional Source Security Scans** | Runs the dependency, source, and secret scans you selected. | Check the selected scan steps and the review summary. |
-| **Container Build and Publish** | Builds or retrieves the selected images, runs image checks and any requested image scan, then evaluates the security gate. Published images use `sha-<commit-SHA>`. | A hold produces **ECR Publishing Held** in the summary. An empty image selection can still verify and deploy the existing digests. |
-| **Release Verification** | Checks all eight digests in ECR and records `release-<run number>` with the source commit, images, bootstrap revision, and SBOMs. | Download **`learnhub-published-release`** and open **`release.json`**. |
+| **Source Security Scans** | Runs the dependency, source, and secret scans. | The summary reports scanner coverage, findings, and artifacts. |
+| **Container Checks and Release Publishing** | CI builds and scans affected images locally. A manual release scans the complete candidate, applies the review gate, and pushes selected images with `sha-<commit-SHA>`. | A hold produces **ECR Publishing Held**. An empty release build list can still verify and deploy the existing digests. |
+| **Release Verification** | Checks all eight ECR digests and creates the requested version tag with a manifest and SBOMs. | Download **`learnhub-published-release`** and open **`release.json`**. |
 | **Deploy and Verify DEV** | Checks the cluster and current release, writes `infra/gitops/releases/dev.json`, waits for Argo CD, and smoke-tests the application. | **Verify Argo Sync and Application Health** succeeds. |
 | **Promote and Verify PROD** | Runs after DEV verification passes on a `dev-and-prod` run. Checks the target and writes the same verified image digests to `infra/gitops/releases/production.json`. | **Verify Argo Sync and Application Health** succeeds in PROD. |
+| **Write Pipeline Summary** | Reports the scope, tests, scan results, image references, SBOMs, deployment and recovery. | Open the run's **Summary**. Held and failed runs show the available evidence and stage outcomes. |
 
 - **GitHub Actions** writes each environment's desired release to Git. **Argo CD Core** watches that file, renders the Helm chart from its pinned `chart_revision`, and syncs Kubernetes. **Kustomize** configures Argo CD Core during bootstrap. [ApplicationSet](../infra/gitops/applicationset.yaml) · [Argo CD Helm integration](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/)
 - **PROD preflight** resolves the current EC2 public IPv4 address from **`PROD_INSTANCE_ID`**. An existing numeric `production` URL also goes through this lookup. The resolved URL is reused for the run's smoke and rollback verification. Scheduled stop/start cycles between runs require no GitHub IP update. If EC2 restarts mid-run, check the next preflight's resolved address.
@@ -76,17 +77,18 @@
 ## Review a security hold
 
 1. Open the held run's **Summary** and find **ECR Publishing Held**. A held run can show a green result. The publishing, release verification, and deployment steps are skipped.
-2. Under **Artifacts**, download **`learnhub-review-<source SHA>`** and open **`review.json`**. It lists the scanned commit, the selected scans, and the findings. The review artifact is retained for **7 days**. [Download GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+2. Under **Artifacts**, download **`learnhub-review-<source SHA>`** and open **`review.json`**. It lists the release version, scanned commit, scan settings, and findings. The review artifact is retained for **7 days**. [Download GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
 3. Copy the number after **`/actions/runs/`** from the held run's URL. For example, `49977990241` is the numeric ID in [this held run](https://github.com/mirakib/skillforge-lms/actions/runs/49977990241).
 4. As the repository owner, open **Run workflow** on **`main`**. Fill in the fields below.
 
 | Form field | Accept the recorded findings for this release | Reject the release |
 |---|---|---|
 | **Build or Review a Held Release** | `proceed` | `abort` |
+| **Release Version** | Leave blank to reuse the held version, or enter that same version. For a legacy hold with no version, enter an unused version. | Leave blank. |
 | **Review Run ID for Proceed or Abort** | Number from the held run's URL | The same number |
 | **Reason for Proceeding or Aborting** | Your reason for accepting the findings | Your reason for blocking the release |
 | **Deployment After Release Verification** | `publish-only`, `dev`, or `dev-and-prod` for the result you want | `publish-only` |
-| **Optional scan checkboxes** | The decision run repeats the scan settings from `review.json`. | The run records the decision and stops. |
+| **Security scan checkboxes** | The decision run uses the scan settings from `review.json`. | The run records the decision and stops. |
 
 - **`proceed` requires `main` to still point to the scanned commit.** If `main` has moved, run the selected scans on the current commit and review that result.
 - A proceed decision only accepts the findings from the recorded review. Newly detected findings can hold the next run again.
@@ -101,6 +103,7 @@
 |---|---|
 | Code, chart revision, and exact ECR image references | **Summary → Artifacts → `learnhub-published-release` → `release.json`**. Compare `source_commit` and the `images` map with each environment. |
 | Software bills of materials | `sbom/<service>.cdx.json` in **`learnhub-published-release`**. |
+| Scan coverage and findings | The run summary and the **`learnhub-source-security`** and **`learnhub-image-checks`** artifacts. |
 | Whether the run reused every image | **`learnhub-published-images`** contains `no-new-images.json` when the plan selected no images. |
 | Security findings and owner decision | **`learnhub-review-<source SHA>`** contains `review.json`. The decision run saves **`learnhub-decision-<held run ID>`** with `decision.json`. |
 | DEV smoke results | **Deploy and Verify DEV → Verify Argo Sync and Application Health**. Checks UI, liveness, and catalog, then runs `tests/smoke.py` for sign-in, course, enrollment, and notification checks. |

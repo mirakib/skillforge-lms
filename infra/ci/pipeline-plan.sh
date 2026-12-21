@@ -8,18 +8,29 @@ scans=$(jq -cn --argjson dependency "$DEPENDENCY_SCAN" --argjson source "$SOURCE
   '{dependency:$dependency,source:$source,secret:$secret,image:$image}')
 approved='[]'
 decision_artifact=false
+version=${RELEASE_VERSION:-}
+version_pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 
-if [[ "${DEPLOYMENT:-publish-only}" != publish-only ]]; then
-  [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main &&
-      "$GITHUB_ACTOR" == "$REPO_OWNER" && "$TRIGGERING_ACTOR" == "$REPO_OWNER" && "$MODE" != abort ]] || {
-    echo 'Deployments must be requested by the repository owner from main in build or proceed mode.' >&2
-    exit 1
-  }
+if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+  services=$(python3 infra/ci/release.py --baseline "$work/release.json" checks \
+    --before "$BEFORE" --include-infrastructure)
+  checks=$(jq -c '. - ["postgres", "mongodb", "rabbitmq"]' <<< "$services")
+  printf 'publish=false\nchecks=%s\nservices=%s\nchanged_images=%s\nscans=%s\n' \
+    "$checks" "$services" "$services" "$scans" >> "$GITHUB_OUTPUT"
+  exit
+fi
+
+[[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_ACTOR" == "$REPO_OWNER" &&
+    "$TRIGGERING_ACTOR" == "$REPO_OWNER" ]] || {
+  echo 'The repository owner must request or review a release from main.' >&2
+  exit 1
+}
+if [[ "$MODE" == abort && "${DEPLOYMENT:-publish-only}" != publish-only ]]; then
+  echo 'Select publish-only to record an abort decision.' >&2
+  exit 1
 fi
 
 if [[ "$MODE" != build ]]; then
-  [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
-  [[ "$GITHUB_ACTOR" == "$REPO_OWNER" && "$TRIGGERING_ACTOR" == "$REPO_OWNER" ]]
   [[ "$REVIEW_RUN" =~ ^[0-9]+$ && -n "${REVIEW_REASON//[[:space:]]/}" ]]
   review_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN")
   jq -e '(.path | split("@")[0]) == ".github/workflows/pipeline.yml" and
@@ -30,6 +41,14 @@ if [[ "$MODE" != build ]]; then
     --name "learnhub-review-$head_sha" --dir "$work"
   reviewed_sha=$(jq -er .source_commit "$work/review.json")
   [[ "$reviewed_sha" == "$head_sha" ]]
+  reviewed_version=$(jq -er '.release_version // ""' "$work/review.json")
+  if [[ -n "$reviewed_version" ]]; then
+    [[ -z "$version" || "$version" == "$reviewed_version" ]] || {
+      echo 'Use the release version recorded in the held run.' >&2
+      exit 1
+    }
+    version=$reviewed_version
+  fi
   if [[ "$MODE" == proceed ]]; then
     [[ "$reviewed_sha" == "$GITHUB_SHA" ]] || {
       echo "Main has moved. Run the selected scans on the current main commit first." >&2
@@ -47,8 +66,8 @@ if [[ "$MODE" != build ]]; then
     exit 1
   fi
   jq -n --arg decision "$MODE" --arg actor "$GITHUB_ACTOR" --arg reason "$REVIEW_REASON" \
-    --arg run "$REVIEW_RUN" --arg source "$reviewed_sha" \
-    '{decision:$decision,actor:$actor,reason:$reason,review_run:$run,source_commit:$source}' > "$work/decision.json"
+    --arg run "$REVIEW_RUN" --arg source "$reviewed_sha" --arg version "$version" \
+    '{decision:$decision,actor:$actor,reason:$reason,review_run:$run,source_commit:$source,release_version:$version}' > "$work/decision.json"
   decision_artifact=true
 elif [[ -n "$REVIEW_RUN" || -n "$REVIEW_REASON" ]]; then
   echo "Select proceed or abort to submit a review decision." >&2
@@ -56,23 +75,23 @@ elif [[ -n "$REVIEW_RUN" || -n "$REVIEW_REASON" ]]; then
 fi
 
 if [[ "$MODE" == abort ]]; then
-  printf 'publish=false\nchecks=[]\ndecision_artifact=true\n' >> "$GITHUB_OUTPUT"
+  [[ -z "$version" || "$version" =~ $version_pattern ]]
+  printf 'publish=false\nchecks=[]\nservices=[]\nversion=%s\ndecision_artifact=true\n' "$version" >> "$GITHUB_OUTPUT"
   printf 'Publishing aborted for review run %s.\n' "$REVIEW_RUN" >> "$GITHUB_STEP_SUMMARY"
   exit
 fi
 
-printf 'scans=%s\napproved=%s\ndecision_artifact=%s\n' \
-  "$scans" "$approved" "$decision_artifact" >> "$GITHUB_OUTPUT"
-
-if [[ "$GITHUB_REF" != refs/heads/main || "$GITHUB_EVENT_NAME" == pull_request ]]; then
-  if [[ "$IMAGE_SCAN" == true ]]; then
-    echo "Perform the opt-in image scan from main, where the registry is available." >&2
-    exit 1
-  fi
-  checks=$(python3 infra/ci/release.py --baseline "$work/release.json" checks --before "$BEFORE")
-  printf 'publish=false\nchecks=%s\n' "$checks" >> "$GITHUB_OUTPUT"
-  exit
+[[ "$version" =~ $version_pattern ]] || {
+  echo 'Enter a release version in vMAJOR.MINOR.PATCH format, such as v1.0.0.' >&2
+  exit 1
+}
+if git show-ref --verify --quiet "refs/tags/$version"; then
+  printf 'Release tag %s already exists. Enter a new version for a new release.\n' "$version" >&2
+  exit 1
 fi
+
+printf 'scans=%s\napproved=%s\nversion=%s\ndecision_artifact=%s\n' \
+  "$scans" "$approved" "$version" "$decision_artifact" >> "$GITHUB_OUTPUT"
 
 if [[ "$MODE" == build ]]; then
   reviews=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
@@ -110,11 +129,13 @@ fi
 
 plan=$(python3 infra/ci/release.py --baseline "$work/release.json" detect)
 services=$(jq -c .services <<< "$plan")
-checks=$(jq -c '[.services[] | select(. != "postgres" and . != "mongodb" and . != "rabbitmq")]' <<< "$plan")
+checks=$(jq -c '.services - ["postgres", "mongodb", "rabbitmq"]' <<< "$plan")
 revision=$(jq -r .previous_revision <<< "$plan")
 if [[ $(jq -r .rotate_bootstrap <<< "$plan") == true ]]; then
   revision=$((GITHUB_RUN_ID * 1000 + GITHUB_RUN_ATTEMPT))
 fi
 printf 'publish=true\nchecks=%s\nservices=%s\nbaseline=%s\nbaseline_run=%s\nrevision=%s\n' \
   "$checks" "$services" "$(jq -c .baseline <<< "$plan")" "$previous" "$revision" >> "$GITHUB_OUTPUT"
+printf 'changed_images=%s\nmissing_images=%s\n' \
+  "$(jq -c .changed_images <<< "$plan")" "$(jq -c .missing_images <<< "$plan")" >> "$GITHUB_OUTPUT"
 printf 'Images selected for publishing: %s\n' "$services"

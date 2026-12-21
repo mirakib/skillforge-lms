@@ -3,6 +3,11 @@ name: LearnHub Container Build and Publish
 on:
   workflow_call:
     inputs:
+      publish:
+        required: true
+        type: boolean
+      version:
+        type: string
       services:
         required: true
         type: string
@@ -22,12 +27,18 @@ on:
       dhi_token:
         required: true
       aws_key:
-        required: true
+        required: false
       aws_secret:
-        required: true
+        required: false
     outputs:
       published:
         value: ${{ jobs.publish.outputs.published }}
+      held:
+        value: ${{ jobs.publish.outputs.held }}
+      report_url:
+        value: ${{ jobs.publish.outputs.report_url }}
+      review_url:
+        value: ${{ jobs.publish.outputs.review_url }}
 
 permissions:
   contents: read
@@ -35,16 +46,20 @@ permissions:
 
 jobs:
   publish:
-    name: Build, Test and Publish to ECR
+    name: Build, Test and Scan Container Images
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
       SERVICES: ${{ inputs.services }}
       BASELINE: ${{ inputs.baseline }}
+      PUBLISH: ${{ inputs.publish }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
     outputs:
       published: ${{ steps.gate.outputs.publish }}
+      held: ${{ steps.gate.outputs.held }}
+      report_url: ${{ steps.report.outputs.artifact-url }}
+      review_url: ${{ steps.review.outputs.artifact-url }}
     steps:
       - name: Check Out Release Source
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -52,19 +67,21 @@ jobs:
           persist-credentials: false
 
       - name: Reuse Images Published for This Commit
-        if: inputs.services != '[]'
+        if: inputs.publish && inputs.services != '[]'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.aws_secret }}
         run: bash infra/ci/container.sh prepare
 
       - name: Build and Test Images and Generate SBOMs
+        id: build
         env:
           DHI_USERNAME: ${{ vars.DHI_USERNAME }}
           DHI_TOKEN: ${{ secrets.dhi_token }}
         run: bash infra/ci/container.sh build
 
-      - name: Scan Release Images with Trivy
+      - name: Scan Images with Trivy
+        id: scan
         if: fromJSON(inputs.scans).image
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.aws_key }}
@@ -73,10 +90,12 @@ jobs:
 
       - name: Check Whether Publishing Needs Approval
         id: gate
+        if: inputs.publish
         env:
           SOURCE_FINDINGS: ${{ inputs.source_findings }}
           APPROVED: ${{ inputs.approved }}
           SCANS: ${{ inputs.scans }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           work="$RUNNER_TEMP/learnhub-containers"
           image_findings=$(find "$work" -maxdepth 1 -name 'findings-*.json' -exec cat {} + | jq -cs 'add // []')
@@ -87,14 +106,16 @@ jobs:
           if [[ "$new_findings" == '[]' ]]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           else
-            jq -n --arg commit "$GITHUB_SHA" --argjson scans "$SCANS" --argjson findings "$all_findings" \
-              '{source_commit:$commit, scans:$scans, findings:$findings}' > "$work/review.json"
-            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            jq -n --arg commit "$GITHUB_SHA" --arg version "$RELEASE_VERSION" \
+              --argjson scans "$SCANS" --argjson findings "$all_findings" \
+              '{source_commit:$commit, release_version:$version, scans:$scans, findings:$findings}' > "$work/review.json"
+            printf 'publish=false\nheld=true\n' >> "$GITHUB_OUTPUT"
             printf '### ECR Publishing Held\n\n%s unapproved findings. Open the learnhub-review artifact, then run this workflow from main with Proceed or Abort and review run ID %s.\n' \
               "$(jq length <<< "$new_findings")" "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Save Findings for Owner Review
+        id: review
         if: steps.gate.outputs.publish == 'false'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -130,5 +151,28 @@ jobs:
             ${{ runner.temp }}/learnhub-containers/digests
             ${{ runner.temp }}/learnhub-containers/sbom
             ${{ runner.temp }}/learnhub-containers/no-new-images.json
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Record Image Scan and Build Outcomes
+        if: always()
+        env:
+          SCAN_RESULT: ${{ steps.scan.outcome }}
+          BUILD_RESULT: ${{ steps.build.outcome }}
+        run: |
+          work="$RUNNER_TEMP/learnhub-containers"
+          mkdir -p "$work/reports"
+          jq -n --arg scan "$SCAN_RESULT" --arg build "$BUILD_RESULT" \
+            '{scan:$scan, build:$build}' > "$work/reports/status.json"
+
+      - name: Save Image Checks, Findings and Candidate SBOMs
+        id: report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: learnhub-image-checks
+          path: |
+            ${{ runner.temp }}/learnhub-containers/reports
+            ${{ runner.temp }}/learnhub-containers/sbom
           if-no-files-found: error
           overwrite: true

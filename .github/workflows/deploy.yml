@@ -12,6 +12,9 @@ on:
     secrets:
       DEMO_PASSWORD:
         required: false
+    outputs:
+      status:
+        value: ${{ jobs.result.outputs.status }}
 
 permissions:
   contents: read
@@ -24,6 +27,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       previous: ${{ steps.check.outputs.previous }}
+      previous_version: ${{ steps.check.outputs.previous_version }}
       url: ${{ steps.check.outputs.url }}
     env:
       TARGET: ${{ inputs.target }}
@@ -83,6 +87,9 @@ jobs:
     runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
     environment: ${{ inputs.target }}
     timeout-minutes: 23
+    outputs:
+      version: ${{ steps.verify.outputs.verified_version }}
+      revision: ${{ steps.verify.outputs.verified_revision }}
     env:
       TARGET: ${{ inputs.target }}
       GH_TOKEN: ${{ github.token }}
@@ -96,6 +103,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Wait for the Candidate and Run Smoke Tests
+        id: verify
         run: python3 infra/ci/gitops.py verify "$TARGET" "$CANDIDATE"
 
   rollback:
@@ -126,6 +134,9 @@ jobs:
     runs-on: [self-hosted, Linux, "${{ inputs.target == 'dev' && 'learnhub-dev' || 'learnhub-prod-verify' }}"]
     environment: ${{ inputs.target }}
     timeout-minutes: 23
+    outputs:
+      version: ${{ steps.recovery.outputs.verified_version }}
+      revision: ${{ steps.recovery.outputs.verified_revision }}
     env:
       TARGET: ${{ inputs.target }}
       GH_TOKEN: ${{ github.token }}
@@ -138,4 +149,34 @@ jobs:
         with:
           persist-credentials: false
       - name: Confirm the Recovered Release
+        id: recovery
         run: python3 infra/ci/gitops.py verify "$TARGET" "$PREVIOUS"
+
+  result:
+    name: Record Deployment Outcome
+    needs: [preflight, promote, verify, rollback, verify-rollback]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      status: ${{ steps.record.outputs.status }}
+    steps:
+      - name: Record Reachability, Smoke and Rollback Results
+        id: record
+        env:
+          PREFLIGHT: ${{ needs.preflight.result }}
+          PROMOTION: ${{ needs.promote.result }}
+          VERIFICATION: ${{ needs.verify.result }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          REVISION: ${{ needs.verify.outputs.revision }}
+          PREVIOUS_VERSION: ${{ needs.preflight.outputs.previous_version }}
+          ROLLBACK: ${{ needs.rollback.result }}
+          RECOVERY: ${{ needs.verify-rollback.result }}
+          RESTORED_VERSION: ${{ needs.verify-rollback.outputs.version }}
+          RESTORED_REVISION: ${{ needs.verify-rollback.outputs.revision }}
+        run: |
+          result=$(jq -cn '{preflight:env.PREFLIGHT, promotion:env.PROMOTION,
+            verification:env.VERIFICATION, version:env.VERSION, revision:env.REVISION,
+            previous_version:env.PREVIOUS_VERSION, rollback:env.ROLLBACK, recovery:env.RECOVERY,
+            restored_version:env.RESTORED_VERSION, restored_revision:env.RESTORED_REVISION}')
+          printf 'status=%s\n' "$result" >> "$GITHUB_OUTPUT"
