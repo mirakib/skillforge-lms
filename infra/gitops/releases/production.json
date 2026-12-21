@@ -1,6 +1,6 @@
 {
-  "deployment": "50046748727-1",
-  "chart_revision": "bf24e06d4f8336bb9dc06ac95e7c1ea86dde3efa",
+  "deployment": "50766050981-1",
+  "chart_revision": "ed1ecc1b0314ec98550751084c07d807a345c18d",
   "release_tag": "release-45",
   "values": {
     "ingress": {
@@ -24,6 +24,15 @@
     "bootstrap": {
       "enabled": true,
       "revision": 49526111184001
+    },
+    "rollouts": {
+      "courses": {
+        "rollingUpdate": {
+          "maxSurge": 1,
+          "maxUnavailable": 0
+        },
+        "readinessPath": "/health/learnhub-rollback-drill"
+      }
     }
   }
 }
