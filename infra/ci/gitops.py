@@ -154,10 +154,12 @@ def preflight(target):
         print(f"PROD ingress for this run: {os.environ['LEARNHUB_URL']}")
     kubectl("-n", "argocd", "get", "applicationset", namespace(target))
     existing = read_file(target)
+    previous_version = ""
     if existing:
         previous = json.loads(base64.b64decode(existing["content"]))
         if not healthy(target, previous):
             raise ValueError(f"The current {target} Git release must be healthy before promotion.")
+        previous_version = previous["release_tag"]
     elif workloads(target):
         raise ValueError(f"Record and verify the running {target} release in Git before promotion.")
     else:
@@ -174,6 +176,7 @@ def preflight(target):
         subprocess.run(["bash", "infra/dev/deploy-release.sh", "refresh-pull",
                         f"{account}.dkr.ecr.{region}.amazonaws.com"], check=True, timeout=75)
     output("previous", existing["sha"] if existing else "")
+    output("previous_version", previous_version)
     output("url", os.environ["LEARNHUB_URL"])
 
 
@@ -240,6 +243,8 @@ def verify(target, sha):
         raise ValueError(f"The {target} release changed during smoke verification.")
     if os.environ.get("REHEARSE") == "true":
         raise ValueError("DEV rehearsal reached the candidate successfully. Triggering Git rollback.")
+    output("verified_version", release["release_tag"])
+    output("verified_revision", release["chart_revision"])
     print(f"Verified {target} release {release['release_tag']} and its smoke checks.")
 
 

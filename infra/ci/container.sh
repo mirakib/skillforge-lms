@@ -2,7 +2,7 @@
 set -euo pipefail
 
 work="$RUNNER_TEMP/learnhub-containers"
-mkdir -p "$work/digests" "$work/sbom"
+mkdir -p "$work/digests" "$work/sbom" "$work/reports"
 registry="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
 prefix=trainee-30255-learnhub-ecr
 mapfile -t services < <(jq -r '.[]' <<< "$SERVICES")
@@ -43,6 +43,7 @@ case "$1" in
     bash infra/ci/scanners.sh trivy
     for service in "${services[@]}"; do
       image="learnhub-candidate:$service"
+      action='Built'
       if [[ ! -f "$work/reused-$service" ]]; then
         case "$service" in
           frontend|users|courses|enrollments|notifications)
@@ -57,10 +58,15 @@ case "$1" in
               jq -er --arg service "$service" '.services[$service].image')
             docker pull --platform linux/amd64 "$source"
             docker tag "$source" "$image"
+            action='Pulled upstream image'
             ;;
           *) exit 1 ;;
         esac
+      else
+        action='Reused commit-tagged image'
       fi
+      jq -n --arg action "$action" --arg id "$(docker image inspect --format '{{.Id}}' "$image")" \
+        '{action:$action,image_id:$id}' > "$work/reports/image-$service.json"
       case "$service" in
         users|courses|enrollments)
           python3 -m compileall -q "services/$service" services/common
@@ -83,17 +89,24 @@ case "$1" in
     if [[ ! -x "$RUNNER_TEMP/bin/trivy" ]]; then
       bash infra/ci/scanners.sh trivy
     fi
-    login_ecr
-    for service in frontend users courses enrollments notifications postgres mongodb rabbitmq; do
+    scan_services=("${services[@]}")
+    if [[ "$PUBLISH" == true ]]; then
+      scan_services=(frontend users courses enrollments notifications postgres mongodb rabbitmq)
+      login_ecr
+    fi
+    for service in "${scan_services[@]}"; do
       if jq -e --arg service "$service" 'index($service) != null' <<< "$SERVICES" >/dev/null; then
         image="learnhub-candidate:$service"
       else
         image=$(jq -er --arg service "$service" '.images[$service]' <<< "$BASELINE")
         docker pull --platform linux/amd64 "$image"
       fi
-      "$RUNNER_TEMP/bin/trivy" image --image-src docker --scanners vuln --severity CRITICAL \
+      "$RUNNER_TEMP/bin/trivy" image --image-src docker --scanners vuln \
         --format json --output "$work/scan-$service.json" "$image"
-      jq --arg service "$service" '[.Results[]? | .Vulnerabilities[]? |
+      jq '[.Results[]? | .Vulnerabilities[]? | {id:.VulnerabilityID, severity:.Severity,
+        package:.PkgName, installed:.InstalledVersion, fixed:.FixedVersion}] | unique' \
+        "$work/scan-$service.json" > "$work/reports/scan-$service.json"
+      jq --arg service "$service" '[.Results[]? | .Vulnerabilities[]? | select(.Severity == "CRITICAL") |
         ["image", $service, .VulnerabilityID, .PkgName, .InstalledVersion]]' "$work/scan-$service.json" \
         > "$work/findings-$service.json"
     done

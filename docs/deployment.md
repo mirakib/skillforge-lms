@@ -412,7 +412,7 @@ After adoption, use `bash infra/dev/deploy.sh` for upgrades. The script reuses t
 
 Provision AWS Singapore and bootstrap the node from the [Terraform guide](../infra/terraform/run-instruction.md). Cloud-init installs K3s and Helm and prepares `learnhub-prod` and the EBS-backed retaining StorageClass.
 
-For the GitOps rollout, install Argo CD Core and run the workflow with `mode=build` and `deployment=dev-and-prod`. The workflow looks up the dynamic PROD public address from `PROD_INSTANCE_ID` each run. [Cluster and runner setup](argo-deployment.md#one-time-cluster-and-runner-setup) · [Run the workflow](argo-deployment.md#run-the-workflow)
+For the GitOps rollout, install Argo CD Core and manually run the workflow on `main` with `mode=build`, an unused `version` such as `v1.0.0`, and `deployment=dev-and-prod`. The workflow looks up the dynamic PROD public address from `PROD_INSTANCE_ID` each run. [Cluster and runner setup](argo-deployment.md#one-time-cluster-and-runner-setup) · [Run the workflow](argo-deployment.md#run-the-workflow)
 
 ### Manual PROD maintenance
 

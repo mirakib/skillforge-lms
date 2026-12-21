@@ -126,6 +126,7 @@ def main():
     modes.add_parser("detect")
     checks = modes.add_parser("checks")
     checks.add_argument("--before", default="")
+    checks.add_argument("--include-infrastructure", action="store_true")
     verify = modes.add_parser("verify")
     verify.add_argument("release", type=Path)
     build = modes.add_parser("assemble")
@@ -143,7 +144,7 @@ def main():
                 ["git", "cat-file", "-e", f"{source}^{{commit}}"], capture_output=True, timeout=20
             ).returncode == 0:
                 selected = select_services(changed_paths(source))
-            print(json.dumps([name for name in selected if name in APPLICATIONS]))
+            print(json.dumps([name for name in selected if args.include_infrastructure or name in APPLICATIONS]))
             return
         if args.mode == "verify":
             release = load_base(args.release)
@@ -160,6 +161,7 @@ def main():
             missing = missing_ecr_images(base, services)
             print(json.dumps({
                 "services": [name for name in SERVICES if name in services or name in missing],
+                "changed_images": services,
                 "missing_images": missing,
                 "previous_revision": base["bootstrap_revision"] if base else 0,
                 "rotate_bootstrap": rotate_bootstrap or "postgres" in missing,
