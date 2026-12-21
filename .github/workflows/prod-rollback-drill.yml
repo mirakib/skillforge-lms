@@ -1,0 +1,79 @@
+name: LearnHub PROD Rollback Drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Confirm the controlled PROD Courses readiness drill
+        type: choice
+        options: [none, rehearse-prod-courses]
+        default: none
+
+concurrency:
+  group: learnhub-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  authorize:
+    name: Check Rehearsal Authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      REHEARSAL: ${{ inputs.rehearsal }}
+      OWNER: ${{ github.repository_owner }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+    steps:
+      - name: Require the Owner to Request the Drill from Main
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$REHEARSAL" == rehearse-prod-courses &&
+             "$GITHUB_ACTOR" == "$OWNER" && "$TRIGGERING_ACTOR" == "$OWNER" ]]
+
+  dev:
+    name: Verify the DEV Baseline
+    needs: authorize
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: dev
+      preflight_only: true
+    secrets:
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+
+  prod:
+    name: Rehearse and Verify PROD Rollback
+    needs: dev
+    if: ${{ needs.dev.outputs.previous_record != '' }}
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: production
+      prod_rehearsal: true
+      verified_dev_record: ${{ needs.dev.outputs.previous_record }}
+
+  summary:
+    name: Record Rehearsal Outcome
+    needs: [authorize, dev, prod]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      DEV_RESULT: ${{ needs.dev.result }}
+      PROD_RESULT: ${{ needs.prod.result }}
+      PROD_STATUS: ${{ needs.prod.outputs.status }}
+    steps:
+      - name: Report Whether PROD Recovery Was Verified
+        run: |
+          {
+            printf '## PROD Courses rollback drill\n\n'
+            printf -- '- DEV baseline check: %s\n- PROD drill job: %s\n' "$DEV_RESULT" "$PROD_RESULT"
+            if [[ -n "$PROD_STATUS" ]]; then
+              jq -r '"- Candidate verification: \(.verification)\n- Git rollback: \(.rollback)\n- Recovery smoke checks: \(.recovery)\n- Restored release: \(.restored_version)\n- Restored revision: \(.restored_revision)"' <<< "$PROD_STATUS"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
