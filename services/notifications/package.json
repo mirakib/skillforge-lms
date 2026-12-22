@@ -8,6 +8,6 @@
     "amqplib": "0.10.9",
     "express": "5.1.0",
     "jsonwebtoken": "9.0.3",
-    "mongodb": "6.21.0"
+    "mongodb": "7.9.1"
   }
 }
