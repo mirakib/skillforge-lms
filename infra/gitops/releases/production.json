@@ -1,5 +1,5 @@
 {
-  "deployment": "50985867544-2-data-jobs-staged",
+  "deployment": "50985867544-2-data-jobs-enabled",
   "chart_revision": "79794e7b527d9263a2b0503734adccfd010c3d21",
   "release_tag": "v0.9.3",
   "values": {
@@ -35,7 +35,7 @@
       ],
       "enrollmentExport": {
         "enabled": true,
-        "suspended": true,
+        "suspended": false,
         "bucket": "trainee-30255-learnhub-s3-data-raw",
         "fromUtc": "2026-12-17T00:00:00Z",
         "databaseSecret": "learnhub-enrollment-export-db",
@@ -46,7 +46,7 @@
       },
       "databaseBackup": {
         "enabled": true,
-        "suspended": true,
+        "suspended": false,
         "bucket": "trainee-30255-learnhub-s3-backup",
         "workSize": "4Gi"
       }
