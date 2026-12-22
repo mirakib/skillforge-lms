@@ -1,6 +1,19 @@
 bundle:
   name: learnhub-data-jobs
 
+variables:
+  enrollment_load_schedule_status:
+    description: Schedule state for staged deployment and initial load verification.
+    default: UNPAUSED
+
+sync:
+  exclude:
+    - Dockerfile
+    - requirements.txt
+    - run.py
+    - credential-broker.py
+    - learnhub-data-job-credentials.service
+
 resources:
   jobs:
     check_raw_day:
@@ -18,6 +31,23 @@ resources:
         - task_key: validate_enrollment_file
           notebook_task:
             notebook_path: ./check_raw_day.py
+    load_enrollments:
+      name: learnhub-load-enrollments
+      max_concurrent_runs: 1
+      timeout_seconds: 1200
+      schedule:
+        quartz_cron_expression: '0 5 16 ? * MON-FRI'
+        timezone_id: Asia/Dhaka
+        pause_status: ${var.enrollment_load_schedule_status}
+      parameters:
+        - name: batch_date
+          default: ""
+        - name: volume
+          default: /Volumes/workspace/default/learnhub_raw
+      tasks:
+        - task_key: load_validated_enrollments
+          notebook_task:
+            notebook_path: ./load_enrollments.py
 
 targets:
   prod:
