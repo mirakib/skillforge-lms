@@ -64,6 +64,8 @@ def select_services(paths):
     selected = set()
     if {".dockerignore", "docker-compose.yml"}.intersection(paths):
         selected.update(SERVICES)
+    if "infra/postgres/Dockerfile" in paths:
+        selected.add("postgres")
     for path in paths:
         if path.startswith("services/common/"):
             selected.update(PYTHON_SERVICES)
