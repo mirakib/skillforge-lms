@@ -1,7 +1,7 @@
 {
-  "deployment": "50046748727-1",
-  "chart_revision": "bf24e06d4f8336bb9dc06ac95e7c1ea86dde3efa",
-  "release_tag": "release-45",
+  "deployment": "50985867544-2",
+  "chart_revision": "79794e7b527d9263a2b0503734adccfd010c3d21",
+  "release_tag": "v0.9.3",
   "values": {
     "ingress": {
       "enabled": true
@@ -16,14 +16,14 @@
       "enrollments": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-enrollments@sha256:6ec482bc2d628ec2d0298befe2f3ab35f7b49b2c937acbad1d2edb422d29e897",
       "mongodb": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-mongodb@sha256:e8db29510400822a0298fcf53119e5ede0bfdf5ad9ddce4eb336d5e2089ef8fb",
       "rabbitmq": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-rabbitmq@sha256:db18b452ed3c94cc077355f9e7621c281ab7098a66ef061d9890d05e649d211c",
-      "notifications": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-notifications@sha256:d9561287feb9158cffb7c990385c8adb6f98e2e85869d373fe2789d93554c12c",
+      "notifications": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-notifications@sha256:924d5d9bbe3d0f2c86d4e2df3b1e632aa8d6f0449dc95c6d0df9523083925527",
       "courses": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-courses@sha256:216aae5ef0689b20484cfe6160dc7d78ab75ea4051af8dda26918277ebb42482",
       "frontend": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-frontend@sha256:249c7027f89adab17be1331c103ae2a4d63ab16a1d4ce3afdacabb313ada8900",
-      "postgres": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-postgres@sha256:751556ab32a31f696db7dbdc8d1a5f8f8148c95a334acebac66ffd46889119e3"
+      "postgres": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-postgres@sha256:21db244cc0dc3daf7dbe04c519145ebde8aa3f85bf35b3fe28385d5a2d2eb091"
     },
     "bootstrap": {
       "enabled": true,
-      "revision": 49526111184001
+      "revision": 50985867544001
     }
   }
 }
