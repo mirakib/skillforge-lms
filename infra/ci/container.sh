@@ -49,7 +49,10 @@ case "$1" in
           frontend|users|courses|enrollments|notifications)
             docker build --pull --platform linux/amd64 --file "services/$service/Dockerfile" --tag "$image" .
             ;;
-          postgres|mongodb|rabbitmq)
+          postgres)
+            docker build --pull --platform linux/amd64 --file infra/postgres/Dockerfile --tag "$image" infra/postgres
+            ;;
+          mongodb|rabbitmq)
             for key in JWT_SECRET POSTGRES_ADMIN_PASSWORD USERS_DB_PASSWORD COURSES_DB_PASSWORD \
               ENROLLMENTS_DB_PASSWORD MONGO_ADMIN_PASSWORD NOTIFICATIONS_DB_PASSWORD AMQP_PASSWORD; do
               printf '%s=compose-build-only\n' "$key"
