@@ -1,5 +1,5 @@
 {
-  "deployment": "50985867544-2",
+  "deployment": "50985867544-2-data-jobs-staged",
   "chart_revision": "79794e7b527d9263a2b0503734adccfd010c3d21",
   "release_tag": "v0.9.3",
   "values": {
@@ -24,6 +24,32 @@
     "bootstrap": {
       "enabled": true,
       "revision": 50985867544001
+    },
+    "dataJobs": {
+      "enabled": true,
+      "image": "072262450408.dkr.ecr.ap-southeast-1.amazonaws.com/trainee-30255-learnhub-ecr-data-jobs@sha256:e993477e3ff63ac412b80289c6e38e26652a593f4ab9b9f52b24a324f6beea63",
+      "region": "ap-southeast-1",
+      "excludedDates": [
+        "2026-12-16",
+        "2026-12-25"
+      ],
+      "enrollmentExport": {
+        "enabled": true,
+        "suspended": true,
+        "bucket": "trainee-30255-learnhub-s3-data-raw",
+        "fromUtc": "2026-12-17T00:00:00Z",
+        "databaseSecret": "learnhub-enrollment-export-db",
+        "databricksWorkspace": "https://dbc-9e65404d-a1d6.cloud.databricks.com",
+        "databricksVolume": "/Volumes/workspace/default/learnhub_raw",
+        "databricksTokenParameter": "/trainee-30255/learnhub/databricks-token",
+        "databricksValidationJob": "603913786901281"
+      },
+      "databaseBackup": {
+        "enabled": true,
+        "suspended": true,
+        "bucket": "trainee-30255-learnhub-s3-backup",
+        "workSize": "4Gi"
+      }
     }
   }
 }
