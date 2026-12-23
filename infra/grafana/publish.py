@@ -13,6 +13,7 @@ DIRECTORY = Path(__file__).resolve().parent
 GRAFANA_URL = "https://goldcobra3340.grafana.net"
 FOLDER_UID = "learnhub-operations"
 FOLDER_TITLE = "LearnHub Operations"
+DASHBOARD_FILES = ("dashboard.json", "uptime-dashboard.json")
 RULE_GROUP = "LearnHub Monitoring"
 CONTACTS = {
     False: ("learnhub-operator-email", "LearnHub Operator Email"),
@@ -176,8 +177,8 @@ def rule_payloads(config, sources, org_id, holidays):
             }
 
 
-def dashboard_payload(sources):
-    dashboard = json.loads((DIRECTORY / "dashboard.json").read_text(encoding="utf-8"))
+def dashboard_payload(sources, filename):
+    dashboard = json.loads((DIRECTORY / filename).read_text(encoding="utf-8"))
     panels = list(dashboard["panels"])
     while panels:
         panel = panels.pop()
@@ -193,22 +194,33 @@ def dashboard_payload(sources):
     return dashboard
 
 
-def publish(client, dashboard, rules, email):
+def dashboard_payloads(sources):
+    dashboards = [dashboard_payload(sources, filename) for filename in DASHBOARD_FILES]
+    uids = [dashboard["uid"] for dashboard in dashboards]
+    if any(not isinstance(uid, str) or not uid for uid in uids) or len(set(uids)) != len(uids):
+        raise ValueError("Grafana dashboards require distinct, non-empty UIDs")
+    return dashboards
+
+
+def publish(client, dashboards, rules, email):
     folder = client.get(f"/api/folders/{FOLDER_UID}", missing_ok=True)
-    if folder is None:
-        client.request("POST", "/api/folders", {"uid": FOLDER_UID, "title": FOLDER_TITLE})
-    elif folder["title"] != FOLDER_TITLE:
+    if folder is not None and folder["title"] != FOLDER_TITLE:
         raise RuntimeError(f"Grafana folder UID {FOLDER_UID} belongs to another folder")
 
-    existing_dashboard = client.get(f"/api/dashboards/uid/{dashboard['uid']}", missing_ok=True)
-    if existing_dashboard and existing_dashboard["meta"]["folderUid"] != FOLDER_UID:
-        raise RuntimeError("The dashboard UID belongs to a dashboard in another folder")
-    client.request("POST", "/api/dashboards/db", {
-        "dashboard": dashboard,
-        "folderUid": FOLDER_UID,
-        "overwrite": True,
-        "message": "Publish LearnHub monitoring from Git",
-    })
+    for dashboard in dashboards:
+        existing = client.get(f"/api/dashboards/uid/{dashboard['uid']}", missing_ok=True)
+        if existing and existing["meta"]["folderUid"] != FOLDER_UID:
+            raise RuntimeError(f"Dashboard UID {dashboard['uid']} belongs to another folder")
+
+    if folder is None:
+        client.request("POST", "/api/folders", {"uid": FOLDER_UID, "title": FOLDER_TITLE})
+    for dashboard in dashboards:
+        client.request("POST", "/api/dashboards/db", {
+            "dashboard": dashboard,
+            "folderUid": FOLDER_UID,
+            "overwrite": True,
+            "message": "Publish LearnHub monitoring from Git",
+        })
 
     existing_contacts = {contact["uid"]: contact for contact in client.get(CONTACTS_PATH)}
     for is_backup, (uid, name) in CONTACTS.items():
@@ -245,11 +257,11 @@ def main():
     holidays = {dt.date.fromisoformat(day) for day in os.getenv("GRAFANA_PROD_EXCLUDED_DATES", "").split()}
     if args.validate:
         sources = {kind: {"type": kind, "uid": name} for kind, name in SOURCE_NAMES.items()}
-        dashboard = dashboard_payload(sources)
+        dashboards = dashboard_payloads(sources)
         rules = list(rule_payloads(config, sources, 1, holidays))
         if len({rule["uid"] for rule in rules}) != len(rules):
             raise ValueError("Duplicate alert rule UIDs")
-        print(f"Parsed {len(dashboard['panels'])} dashboard panels and {len(rules)} alert rules")
+        print(f"Parsed {len(dashboards)} dashboards and {len(rules)} alert rules")
         return
 
     token = os.environ.get("GRAFANA_SERVICE_ACCOUNT_TOKEN", "")
@@ -264,10 +276,12 @@ def main():
         if source["type"] != kind:
             raise ValueError(f"Grafana data source {name} has the wrong type")
         sources[kind] = {"type": kind, "uid": source["uid"]}
-    dashboard = dashboard_payload(sources)
+    dashboards = dashboard_payloads(sources)
     rules = list(rule_payloads(config, sources, org_id, holidays))
-    publish(client, dashboard, rules, email)
-    print(f"Published {len(rules)} alert rules and {GRAFANA_URL}/d/{dashboard['uid']}")
+    publish(client, dashboards, rules, email)
+    print(f"Published {len(dashboards)} dashboards and {len(rules)} alert rules")
+    for dashboard in dashboards:
+        print(f"{dashboard['title']}: {GRAFANA_URL}/d/{dashboard['uid']}")
 
 
 if __name__ == "__main__":
