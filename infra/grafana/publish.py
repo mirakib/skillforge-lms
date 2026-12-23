@@ -178,10 +178,18 @@ def rule_payloads(config, sources, org_id, holidays):
 
 def dashboard_payload(sources):
     dashboard = json.loads((DIRECTORY / "dashboard.json").read_text(encoding="utf-8"))
-    for panel in dashboard["panels"]:
-        panel["datasource"] = sources[panel["datasource"]["type"]]
-        for target in panel["targets"]:
-            target["datasource"] = panel["datasource"]
+    panels = list(dashboard["panels"])
+    while panels:
+        panel = panels.pop()
+        panels.extend(panel.get("panels", []))
+        panel_source = panel.get("datasource")
+        if panel_source is not None:
+            panel["datasource"] = sources[panel_source["type"]]
+        for target in panel.get("targets", []):
+            source = target.get("datasource") or panel_source
+            if source is None:
+                raise ValueError(f"Dashboard panel {panel.get('title', '')!r} has a query without a data source")
+            target["datasource"] = sources[source["type"]]
     return dashboard
 
 
