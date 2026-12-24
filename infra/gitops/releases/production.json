@@ -1,7 +1,7 @@
 {
-  "deployment": "50985867544-2-data-jobs-enabled",
-  "chart_revision": "79794e7b527d9263a2b0503734adccfd010c3d21",
-  "release_tag": "v0.9.3",
+  "deployment": "51559695242-3",
+  "chart_revision": "60a3038f678152bc0a50e4136b34baee4722bc16",
+  "release_tag": "v1.0.0",
   "values": {
     "ingress": {
       "enabled": true
