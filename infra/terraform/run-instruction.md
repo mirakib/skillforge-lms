@@ -1,6 +1,6 @@
 Run these from the repository root in PowerShell with AWS credentials configured. First, confirm you’re in the Academy account ending in 0408.
 
-For GitHub Actions inputs, Argo CD setup, and application verification after provisioning, use the [LearnHub workflow runbook](../../docs/argo-deployment.md).
+For GitHub Actions inputs, Argo CD setup, and application verification after provisioning, use the [LearnHub workflow runbook](../../docs/argo-deployment.md). For a complete rebuild with the PROD backup and reporting jobs, set `enable_data_jobs = true` in the approved `prod.tfvars` and follow the [Operations Runbook](../../docs/06-runbook.md#enable-the-two-prod-cronjobs). The flag defaults to `false`; the in-cluster jobs also require the node credential broker and project data-job setup.
 
 ```powershell
 aws sts get-caller-identity --query Account --output text

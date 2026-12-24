@@ -35,3 +35,12 @@ When a student enrolls or completes a course, the Enrollments service saves the 
 | Publish to ECR or deploy to DEV and PROD | [GitHub Actions and Argo CD runbook](docs/argo-deployment.md#run-the-workflow) |
 | Inspect Kubernetes resources or perform manual Helm maintenance | [K3s deployment guide](docs/deployment.md) |
 
+## Operational handover
+
+| Document | What it covers |
+|---|---|
+| [Release Declaration](docs/09-release-declaration.md) | Verified `v1.0.0`, image digests, scan results and known issues |
+| [Final Technical Specification](docs/04-technical-specification.md) · [Architecture decisions](docs/adr/README.md) | Deployed application, infrastructure, monitoring and reporting design |
+| [Operations Runbook](docs/06-runbook.md) · [Recovery Plan and Test Report](docs/07-recovery.md) | Rebuild, rollout, alert response, backup and measured recovery |
+| [AWS Cost Report](docs/08-cost-report.md) | Posted costs and usage estimates |
+
