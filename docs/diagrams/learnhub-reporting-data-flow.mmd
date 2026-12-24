@@ -1,19 +1,11 @@
 ---
-title: FIG-03 Planned LearnHub daily reporting
+title: FIG-03 LearnHub daily enrollment reporting
 ---
 flowchart LR
-    db[("Enrollments database")]
-    export["Scheduled incremental export"]
-    s3[("Private S3 date partitions")]
-    catalog["Private Unity Catalog volume"]
-    bronze["Bronze · ingest raw batch"]
-    silver["Silver · validate and deduplicate"]
-    gold["Gold · daily aggregates"]
-    dash["Authorized client dashboard"]
-    email["Failure email · date, step, reason"]
-    db -->|Changed rows| export
-    export -->|Immutable raw batch| s3
-    export -->|Same file via Files API| catalog
-    catalog --> bronze --> silver --> gold --> dash
-    s3 -.->|Replay retained batches| export
-    silver -.->|Validation or processing failure| email
+    DB[("Enrollment DB")] --> Export["PROD CronJob · 15:30"]
+    Export --> S3[("Private S3 · immutable CSV")]
+    S3 --> Volume[("Unity Catalog raw volume")]
+    Volume --> Validate["Validator · checksum and row checks"]
+    Validate --> Load["Databricks loader · 16:05"]
+    Load --> Bronze --> Silver --> Gold --> Dashboard["Private dashboard"]
+    Load -.-> Email["Failure email"]

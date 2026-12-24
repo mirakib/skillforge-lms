@@ -1,6 +1,8 @@
 # Run and deploy LearnHub
 
-**Version 2.1 · 21 December 2026 · Manual versioned release workflow**
+**Version 2.2 · 24 December 2026 · Manual versioned releases and v1.0.0 verification**
+
+The [v1.0.0 release declaration](09-release-declaration.md) records the checked DEV and PROD revisions, eight image digests, and scan evidence. To recover an already tagged release that stopped before promotion, diagnose the failed stage and re-run the original workflow during the approved window. The version field is for new release tags. [Preflight and recovery guidance](06-runbook.md#release-to-dev-and-promote-to-prod)
 
 | I want to | Start here |
 |---|---|

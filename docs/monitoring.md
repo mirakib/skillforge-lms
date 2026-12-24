@@ -1,10 +1,11 @@
 # LearnHub monitoring runbook
 
-**Version 2.0 · 18 December 2026 · Checkpoint 3 operational update**
+**Version 3.0 · 24 December 2026 · PROD Kubernetes data-job telemetry**
 
 | Open | Use it for |
 | --- | --- |
 | [LearnHub Operator Dashboard](https://goldcobra3340.grafana.net/d/learnhub-operator) | Compare DEV and PROD health, resource use, API results, and logs. |
+| [LearnHub PROD and DEV Uptime Events](https://goldcobra3340.grafana.net/d/a8873a6ee2034d) | Inspect recorded availability events by environment. |
 | [Grafana alert rules](https://goldcobra3340.grafana.net/alerting/list) | Inspect pending, firing, and resolved rules in the `LearnHub Operations` folder. |
 | [Publish LearnHub Monitoring](https://github.com/mirakib/skillforge-lms/actions/workflows/publish-monitoring.yml) | Apply the dashboard, contact points, and alert rules from `main`. |
 | [Verify coverage](#verify-data-and-alerts) | Check the collectors, examine telemetry, and capture evidence. |
@@ -22,7 +23,7 @@
 | Alert window | Continuous | Weekdays 09:00–17:00 Asia/Dhaka, with configured holiday exclusions |
 
 - **Metrics.** Alloy scrapes Node Exporter, kube-state-metrics, the kubelet cAdvisor endpoint, and its own catalog probe. It adds the cluster label and forwards samples to Grafana Cloud over HTTPS.
-- **Logs.** Alloy reads allowlisted application container logs through the Kubernetes API. On PROD it also tails a dedicated, read-only file for database backup status events. It sends both streams to Loki over HTTPS.
+- **Logs.** Alloy reads allowlisted application container logs through the Kubernetes API. On PROD it also collects structured events from the Kubernetes backup and enrollment export Jobs. It sends the streams to Loki over HTTPS. The retired host backup reader remains available for its historical file format.
 - **Deployment.** Argo CD renders the monitoring chart from a reviewed Git commit and applies the environment override. GitHub Actions publishes the Grafana resources separately from the cluster rollout.
 - **Connectivity.** Node Exporter and kube-state-metrics use private ClusterIP services. Each collector connects outbound to fixed Grafana endpoints. The dashboard identifies PROD by its cluster label, so EC2 public IP changes require no monitoring update.
 
@@ -35,7 +36,7 @@
 | kube-state-metrics | One Deployment replica per cluster | Kubernetes object state, including readiness, pod phases, restarts, node conditions, PVCs, and Job status. |
 | Kubelet cAdvisor | Existing kubelet endpoint on each node | Container CPU and memory under `/metrics/cadvisor`. Alloy verifies the kubelet certificate and authenticates with its service account. |
 | Alloy blackbox catalog probe | Component inside Alloy | Requests `/api/courses/catalog` through the cluster’s frontend Service. Expects HTTP `200` and a response body starting with a JSON array. |
-| PROD backup status wrapper | Invoked by Linux cron on the EC2 host | Writes the run ID, event time, status, and exit code for the existing backup. Alloy reads the JSON lines from a single mounted file. |
+| PROD job events | Kubernetes backup and export pods | Alloy forwards approved JSON status lines with the Job name, state, exit code and event timestamp. |
 | Argo CD Core | Existing GitOps controller in each cluster | Tracks the pinned monitoring revision and reconciles its resources. |
 | Grafana Cloud | Shared stack `goldcobra3340` | Stores telemetry, renders the dashboard, evaluates the rules, and delivers email notifications. |
 
@@ -80,7 +81,7 @@ The Alloy Deployment also runs a config reloader. Use `kubectl top pods` and `ku
 | Grafana | Sign in to the LearnHub stack with permission to create stack-scoped access policies and service accounts. |
 | GitHub | Repository access to configure the `grafana` Actions environment and run workflows on `main`. |
 | DEV and PROD | Sudo access to K3s, a running Argo CD Core instance, and a trusted checkout at the reviewed revision. Argo CD needs its existing read access to the private GitHub repository. |
-| PROD backups | The existing Linux backup cron and its backup command must be available before connecting the status wrapper. |
+| PROD data jobs | Use a reviewed monitoring revision with the Kubernetes Job log collector. Check the CronJobs and permissions using the data jobs runbook. |
 
 ### 1. Create the two Alloy ingestion tokens
 
@@ -140,7 +141,7 @@ sudo k3s kubectl -n monitoring get secret learnhub-grafana-cloud -o name
 
 ### 5. Register the monitoring application
 
-1. For PROD, first prepare the status file as described in [Connect the PROD backup status source](#connect-the-prod-backup-status-source).
+1. For PROD, choose a reviewed monitoring revision with the Kubernetes data-job log collector described in [Connect the PROD backup status source](#connect-the-prod-backup-status-source).
 2. Run from the reviewed repo checkout. Use the values from the target table and the full approved revision SHA. The example below selects DEV.
 
 ```bash
@@ -391,52 +392,29 @@ BASH
 
 ## Connect the PROD backup status source
 
-| Item | Current configuration |
-| --- | --- |
-| Schedule | `15 10 * * 1-5` in UTC, equivalent to weekdays at **16:15 Asia/Dhaka**, with configured holiday exclusions. |
-| Host cron | `/etc/cron.d/learnhub-database-backup`, running as root. |
-| Existing timeout | 35 minutes. |
-| Installed wrapper | `/usr/local/sbin/learnhub-backup-events` |
-| Mounted status file | `/var/log/learnhub/backup-status.jsonl`, root-owned with mode `0644`. Alloy mounts the file read-only. |
-| Event fields | `job_name`, `status`, `exit_code`, `timestamp`. The original command’s status is preserved as the wrapper’s exit code. |
+| Item | Active setup |
+|---|---|
+| Schedule | `learnhub-database-backup` at **16:15 Asia/Dhaka** on eligible weekdays, with a **35-minute** deadline. |
+| Events | Alloy reads `backup-prepare`, `backup-postgres`, `backup-mongodb`, `database-backup`, and `enrollment-export` containers. |
+| Labels and fields | Loki uses `cluster="learnhub-prod"` and `service="database-backup"` or `service="enrollment-export"`. Events include `job_name`, `status`, `exit_code`, and `timestamp`. |
+| Filtering | The collector discards events older than **20 minutes**. Alert rules compare a **five-minute** log window. Grafana storage retention is a separate setting. |
 
-1. On PROD, install the reviewed wrapper and prepare its status file **before** Argo CD applies a revision that mounts the file.
+On the PROD node, substitute the actual Job name and compare its outcome against the retained S3 manifest.
 
 ```bash
-sudo install -m 0755 infra/monitoring/backup-events.sh /usr/local/sbin/learnhub-backup-events
-if ! sudo test -d /var/log/learnhub; then
-  sudo install -d -m 0755 /var/log/learnhub
-fi
-if ! sudo test -e /var/log/learnhub/backup-status.jsonl; then
-  sudo install -m 0644 /dev/null /var/log/learnhub/backup-status.jsonl
-fi
-sudo stat -c '%U %a %n' /var/log/learnhub/backup-status.jsonl
-```
-
-2. Sync the reviewed PROD monitoring revision. Confirm `learnhub-alloy` becomes ready.
-3. In the existing cron entry, insert `/usr/local/sbin/learnhub-backup-events` directly before `/usr/bin/timeout`. Preserve the schedule, user, timeout, backup arguments, and redirections. Check that cron is active after saving.
-
-```bash
-sudoedit /etc/cron.d/learnhub-database-backup
-sudo grep -q '/usr/local/sbin/learnhub-backup-events' /etc/cron.d/learnhub-database-backup
-systemctl is-active cron
-```
-
-4. Publish the Grafana configuration from `main`. After a scheduled backup, match the `job_name` and timestamps across the status file, Loki, and the email.
-
-```bash
-sudo tail /var/log/learnhub/backup-status.jsonl
+sudo k3s kubectl -n learnhub-prod get cronjobs,jobs --sort-by=.metadata.creationTimestamp
+sudo k3s kubectl -n learnhub-prod logs "job/${JOB_NAME:?Set JOB_NAME}" --all-containers --prefix
+sudo k3s kubectl -n argocd get application learnhub-monitoring -o wide
 ```
 
 ```logql
-{cluster="learnhub-prod",service="database-backup"} | json | __error__=""
+{cluster="learnhub-prod",service=~"database-backup|enrollment-export"} | json | __error__=""
 ```
 
-- Alloy uses the embedded timestamp and discards file events older than 20 minutes before sending. Each backup rule uses a five-minute window. Grafana’s storage retention is configured separately.
-- A completed backup run produces `started` and one of `succeeded` or `failed`. A timeout produces a nonzero exit code. If the entire node stops reporting, the collector availability rules cover that signal.
-- Match the successful run to the dated private S3 manifest and its three PostgreSQL dumps and MongoDB archive. The 17 December invocation verified upload. Use the isolated restore drill to verify usability and measure recovery. [Backup evidence task #660834](https://redmine.bjitgroup.com/issues/660834) · [Backup decision](adr/0011-prod-backup-schedule-and-status.md)
-
-PROD Alloy also accepts structured events from the Kubernetes backup and enrollment export jobs. The existing backup rules cover the backup's start and terminal events. **PROD Enrollment export failed** routes an export failure event to the operator email during the PROD alert window. Use Kubernetes Job status and events to diagnose failures that happen before a pod can log, including an image pull error. [Data jobs runbook](data-jobs.md)
+- Match the Job and time in Kubernetes, Loki and the inbox. A backup completes when the Job succeeds and the manifest lists the four required files. Inspect Kubernetes events if the Job could not start or ended before writing a terminal log.
+- A stale panel can result from a collector revision that missed the original run or from the age filter. Verify the manifest, current monitoring revision and fresh Job events separately.
+- The previous host cron and `backup-events.sh` were used before the Kubernetes migration. Current PROD uses the CronJob. The chart retains a read-only legacy reader for `/var/log/learnhub/backup-status.jsonl`.
+- Review the [data-jobs setup](data-jobs.md), [backup ADR](adr/0011-prod-backup-schedule-and-status.md), and [restore evidence](07-recovery.md).
 
 ## Validate or roll back
 
@@ -497,7 +475,7 @@ sudo k3s kubectl -n learnhub-dev get deployment frontend courses
 | [Chart.lock](../infra/helm/monitoring/Chart.lock) | Resolved dependency versions. Use it when rebuilding the monitoring chart. |
 | [Shared Helm values](../infra/helm/monitoring/values.yaml) | Alloy pipeline and scrape intervals, cloud destinations, log filtering, RBAC, the catalog probe’s NetworkPolicy, and the shared exporter settings. |
 | [DEV Helm values](../infra/helm/monitoring/values-dev.yaml) | DEV cluster label, Alloy requests and limit, and WSL-compatible Node Exporter mount settings. |
-| [PROD Helm values](../infra/helm/monitoring/values-prod.yaml) | PROD cluster label and Alloy sizing, read-only backup status input, and digest-pinned kube-state-metrics image source. |
+| [PROD Helm values](../infra/helm/monitoring/values-prod.yaml) | PROD cluster label, Alloy sizing, Kubernetes Job log collector, historical host-log input and digest-pinned kube-state-metrics image source. |
 | [Argo monitoring manifest](../infra/gitops/monitoring.yaml) | Monitoring AppProject and Application template, allowed sources and destinations, reviewed Git revision, environment values, and auto-sync settings. |
 | [Argo bootstrap script](../infra/gitops/bootstrap.sh) | Existing Argo CD bootstrap and optional registration of the monitoring application. |
 | [Argo Core settings](../infra/gitops/core/kustomization.yaml) | Argo CD Core release and controller and repo-server resource settings. |

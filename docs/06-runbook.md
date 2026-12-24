@@ -10,7 +10,7 @@
 | Primary on-call rotation | `[ON_CALL_ROSTER_URL]` · operational contact `moshrekul.islam@bjitacademy.com` |
 | Escalation channel | `[INCIDENT_CHANNEL_OR_PHONE]` · record the incident in the [LearnHub Redmine project](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255) |
 | Repository | [mirakib/skillforge-lms](https://github.com/mirakib/skillforge-lms) |
-| Version / last reviewed | **1.0 · 2026-12-24 Asia/Dhaka** · source revision [561f1d7](https://github.com/mirakib/skillforge-lms/tree/561f1d7873db05fe9e7f00771303ead1a081a550) |
+| Version / last reviewed | **1.1 · 2026-12-24 Asia/Dhaka** · verified release [v1.0.0](09-release-declaration.md) |
 | Review cadence | At every change to deployment, permissions, schedule, alerting or data jobs. Proposed routine review monthly and after each SEV-1/2. |
 | Handover | [W4-S4-T1 · #660843](https://redmine.bjitgroup.com/issues/660843) · review checklist in §10 |
 
@@ -99,9 +99,9 @@ AWS/Kubernetes configured exclusions at review include **2026-12-16 and 2026-12-
 
 | 24 Dec 2026 observation | Result |
 |---|---|
-| DEV | `learnhub-dev` Synced/Healthy at `79794e7b527d9263a2b0503734adccfd010c3d21`. Five Deployments and three StatefulSets each ready 1/1. No application CronJobs listed. |
-| PROD | Same app revision, all eight workloads ready 1/1. Git records in both environments specify **`v0.9.3`**. EC2 `i-01c26f1dcec5dcf1a` running in `ap-southeast-1`. Ingress `learnhub`, class `traefik`, wildcard host, port **80**. Resolve the public IP from EC2. |
-| Data jobs | Both PROD CronJobs `SUSPEND=False`; node credential broker active. Validator `603913786901281`, loader `155838253290399`, schedule `UNPAUSED`, failure email configured. Volume contained validated markers for Dec 21–23 at inspection. |
+| DEV | `learnhub-dev` Synced/Healthy at `60a3038f678152bc0a50e4136b34baee4722bc16`, release **`v1.0.0`**. The eight workload digests and functional smoke passed. DEV PVCs use `local-path`. |
+| PROD | Same app revision and eight digests. EC2 `i-01c26f1dcec5dcf1a` in `ap-southeast-1`. Ingress `learnhub`, class `traefik`, wildcard host, port **80**. Resolve the public IP from EC2. |
+| Data jobs | Both PROD CronJobs `SUSPEND=False` and node credential broker active at review. Validator `603913786901281`, loader `155838253290399`, schedule `UNPAUSED`, failure email configured. The 24 December receipt, successful load and backup manifest were verified. |
 | Monitoring | Both clusters’ agents ready. DEV monitoring `e46db6522e7ca411b423d4be1cdcb548d8d4e790`; PROD `561f1d7873db05fe9e7f00771303ead1a081a550`. Publisher reported 2 dashboards and 32 rules. [Publishing run](https://github.com/mirakib/skillforge-lms/actions/runs/51328560267) |
 
 These are point-in-time observations. Use §6 for current state. The publisher receipt confirms provisioning; check Grafana Explore for sample freshness and the mailbox for actual delivery.
@@ -521,6 +521,8 @@ GRANT SELECT (id, course_id, course_title, created_at, updated_at, completed_at)
 4. GitOps writes `dev.json` then `production.json`. The ApplicationSet checks Git every 45s. Argo renders Helm at `chart_revision`. DEV runs a functional smoke; PROD checks `/`, `/health/live`, `/api/courses/catalog`.
 5. A failed candidate verification invokes rollback for that environment. A cancelled run or failed preflight does not guarantee a rollback. DEV may stay on the new version while PROD recovers. See §7.
 
+**If publishing passed and DEV preflight failed**, check the current release first. A login 504 can occur when Users exceeds the frontend timeout. An enrollment 502 accompanied by a recent readiness 503 can indicate a temporarily unavailable Enrollments endpoint. Check Users, Courses, PostgreSQL and Enrollments health together, then rerun the existing workflow during the approved PROD window after DEV stabilizes. Use **Re-run failed jobs** for the existing tag. [Observed release attempts](09-release-declaration.md#known-issues-and-recovery-point)
+
 ```bash
 gh workflow view pipeline.yml -R mirakib/skillforge-lms
 gh run list -R mirakib/skillforge-lms --workflow pipeline.yml --limit 5
@@ -862,6 +864,8 @@ PY
 **3. Verify and decide cutover.** Compare counts/fingerprints for users, courses, enrollments and notifications against the backup-time baseline. Check owner roles, indexes, migrations, application login, catalog and enrollment read. Fresh service credentials must match database roles. For a replacement cluster keep external writes disabled while restoring into initialized empty service databases **before application migrations/write traffic**, use matching service roles and restore MongoDB into `notifications_db` with its database user. Have the DBA approve the replacement, then switch traffic and recheck §8. Record **RTO** from incident declaration to verified service and **RPO** as distance from incident time to the last recoverable data point. Prior isolated rehearsal observed **5m19s RTO and 4h11m RPO**; those are drill results.
 
 **Undo:** discard or quarantine only the failed isolated target after review and select a different complete backup. For a production cutover preserve the old storage and note the first new write; switching back afterwards requires reconciliation and DBA sign-off. Keep the encrypted recovery data only through the approved retention window.
+
+[Recovery Plan and Test Report](07-recovery.md) records the tested RTO, recovery-point age, record comparisons and scenario boundaries.
 
 ### Decommission a disposable installation
 

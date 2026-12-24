@@ -1,5 +1,7 @@
 # LearnHub PROD data jobs
 
+**Version 1.1 · 24 December 2026 · Verified with v1.0.0**
+
 | Job | Schedule in Asia/Dhaka | Result |
 |---|---|---|
 | `learnhub-enrollment-export` | Weekdays at 15:30 | Immutable enrollment CSV in private S3, identical Unity Catalog file, successful Databricks validation |
@@ -74,7 +76,7 @@ Run the export verification after 15:25 Dhaka time to check that day's cutoff. E
 | Alerts | Job events in Loki, backup email delivery, and the PROD enrollment export failure rule |
 | S3 path | The backup and export reached the intended private buckets through the gateway |
 
-After verifying the Kubernetes backup, disable `/etc/cron.d/learnhub-database-backup` and unsuspend the Kubernetes schedule. Keep the old host logs during the transition. To return to host scheduling, suspend the Kubernetes backup and confirm that any active Job has finished before re-enabling host cron.
+For an existing host migration, retire `/etc/cron.d/learnhub-database-backup` after the Kubernetes backup is verified. A fresh rebuild uses the Kubernetes schedule. In verified PROD both CronJobs are enabled; the host cron is retired. [Recovery evidence](07-recovery.md#backup-and-recovery-inputs) · [Monitoring job logs](monitoring.md#connect-the-prod-backup-status-source)
 
 ## Retry a failed export
 

@@ -18,4 +18,4 @@
 | [0012](0012-incremental-enrollment-reporting.md) | Retained incremental exports and Databricks reporting |
 | [0013](0013-prod-data-job-credentials-and-s3-gateway.md) | Scoped data-job roles and the S3 gateway |
 
-[Technical Specification](../04-technical-specification.md) · [Operations Runbook](../06-runbook.md) · [Handover documentation task #660845](https://redmine.bjitgroup.com/issues/660845)
+[Final Technical Specification](../04-technical-specification.md) · [Operations Runbook](../06-runbook.md) · [Recovery Plan and Test Report](../07-recovery.md) · [v1.0.0 Release Declaration](../09-release-declaration.md) · [Handover documentation task #660845](https://redmine.bjitgroup.com/issues/660845)
