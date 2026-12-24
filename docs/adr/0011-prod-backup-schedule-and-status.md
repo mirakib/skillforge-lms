@@ -1,15 +1,16 @@
 # ADR-0011 · PROD database backup schedule and status
 
-**18 December 2026 · Backup upload exercised · Restore verification in Week 4**
+**18 December 2026 · Revised 24 December 2026 · Kubernetes backup and isolated restore verified**
 
 | Aspect | Summary |
 | --- | --- |
-| **Context** | PROD uses local, EBS-backed database volumes and scheduled EC2 shutdown. Backups need enough time to upload off-node before the 17:00 Asia/Dhaka stop. |
-| **Options** | Run a Kubernetes CronJob, schedule a backup on the EC2 host, or perform backups manually. |
-| **Decision** | Use the recorded PROD host cron at 10:15 UTC (16:15 Asia/Dhaka), Monday through Friday, with configured holiday exclusions and a 35-minute timeout. It captures the PostgreSQL service databases and MongoDB notifications data and writes a manifest with each dated run under `prod/` in the private backup bucket via the S3 gateway endpoint. |
-| **Access and signals** | Scope the node to backup-object uploads under `prod/` and use a separate restore-reader authorization. Wrap the backup command with the status emitter, which preserves its exit code and writes `started` and a terminal `succeeded` or `failed` event. Alloy reads the status file through a read-only mount and Grafana evaluates the events. |
-| **Consequences** | The same host schedules the job and runs K3s. A failed or skipped host execution can leave a gap, so check the dated S3 manifest and collector health. Rebuilt hosts need the cron and wrapper setup restored. An uploaded backup is only an input to the isolated restore drill. |
+| **Context** | Single-node PROD stores database volumes on the EC2 root disk and normally stops at 17:00 Asia/Dhaka. A recoverable copy must leave the node before shutdown. |
+| **Options** | Retain the original EC2 host cron, schedule backups in Kubernetes, or rely on manual dumps. |
+| **Decision** | Replace host cron with the Helm-managed `learnhub-database-backup` CronJob. Run weekdays at **16:15 Asia/Dhaka** with holiday exclusions, a five-minute start deadline, a 35-minute job deadline, and concurrent scheduled runs forbidden. The old host cron remains retired. |
+| **Recovery point** | Dump `users_db`, `courses_db`, `enrollment_db` and MongoDB `notifications_db`. Upload under `prod/YYYY-MM-DD/<job>-<pod-uid>/` in private S3. A completed manifest lists all four sizes and SHA-256 checksums. |
+| **Access and signals** | A short-lived job role uploads to the allowed prefix over the S3 gateway. Restore uses approved reader access. Alloy collects Kubernetes job events, while the S3 manifest and Kubernetes Job record independently establish backup completion. |
+| **Consequence** | The schedule depends on the single node and enough time before shutdown. A stale Grafana panel may reflect missed log collection. RabbitMQ queue contents require a separate recovery path. |
 
-The 17 December manual invocation uploaded three PostgreSQL dumps, one MongoDB archive, and the manifest. The captured cron configuration establishes the workday schedule.
+A **scheduled 23 December** backup supplied the isolated PostgreSQL/MongoDB restore. The drill reached verified application recovery in **5m 19s**, with a recovery-point age of roughly **4h 11m** and **zero mismatches across 166 compared records**.
 
-**Evidence** · [Backup task #660834](https://redmine.bjitgroup.com/issues/660834) · [Backup status setup](../monitoring.md#connect-the-prod-backup-status-source) · [Status wrapper](../../infra/monitoring/backup-events.sh) · [S3 gateway rules](../../infra/terraform/environments/prod/s3-endpoint.tf)
+**Evidence** · [Backup task #660834](https://redmine.bjitgroup.com/issues/660834) · [Restore task #660835](https://redmine.bjitgroup.com/issues/660835) · [CronJob templates](../../infra/helm/learnhub/templates/data-jobs.yaml) · [PROD Alloy log sources](../../infra/helm/monitoring/values-prod.yaml) · [Operator runbook](../06-runbook.md)

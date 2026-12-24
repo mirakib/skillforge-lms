@@ -1,6 +1,6 @@
 # ADR-0010 · Measure learner availability at PROD ingress
 
-**18 December 2026 · Measurement method documented · Full-window evidence to verify**
+**18 December 2026 · Revised 24 December 2026 · Measurement procedure in use**
 
 | Aspect | Summary |
 | --- | --- |
@@ -10,6 +10,6 @@
 | **Target** | Use 99.0% as the documented objective and record reviewer agreement, the measurement date, and the raw result in Redmine. |
 | **Consequences** | The check covers public ingress, the Courses API, and its database read. Use separate checks for authenticated actions and recovery. Record the current public origin and run the collector from an allowed external network for the full window. |
 
-Historical public ingress checks and the DEV rollback probes serve different verification purposes. Use the full-window PROD sample file for the availability result.
+**Evidence boundary.** The in-cluster Alloy probe is a 60-second health and alerting signal. The controlled PROD rollback recorded 461 public catalog requests and zero failures over its drill interval. That provides rollback evidence. The workspace did not contain a scored external series covering all 480 eligible slots for the service-level result. Record a sampled interval with its actual duration, good/failed/missing counts, and vantage point.
 
 **Evidence** · [Measurement procedure and signal inventory](../service-level-target-and-signals.md#learner-availability) · [Definition task #660800](https://redmine.bjitgroup.com/issues/660800) · [Measurement task #660808](https://redmine.bjitgroup.com/issues/660808)
