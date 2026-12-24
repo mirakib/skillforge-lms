@@ -1,12 +1,10 @@
 # LearnHub Work Breakdown Structure
 
-**Version 2.0 · 18 December 2026 · Checkpoint 3 evidence update**
+**Version 2.1 · 24 December 2026 · Checkpoint 4 and Week 5 handover**
 
-Version 1.1 (7 Dec) captured the planned work and Redmine hierarchy. Version 2.0 adds the Week 3 review evidence and follow-up references.
+This revision reconciles the LearnHub WBS against the authenticated Redmine issue export on **24 December 2026 at 14:41 Asia/Dhaka**. It covers **five epics, 18 stories and 66 tasks**. Redmine supplies issue IDs, current titles, parent links, planned dates and task estimates. The planning dependency column retains the workbook sequence, with renamed tasks mapped to their new WBS IDs.
 
-This plan covers the four LearnHub delivery epics, 17 stories, and 66 tasks. All dates are in December 2026. WBS IDs identify the work in the workbook, and issue links open the corresponding Redmine records.
-
-The spreadsheet supplies the scope, hierarchy, dependencies, estimates, and Weeks 1–3 dates. Week 4 dates in this plan match the Redmine export from 7 December 2026. Estimates represent planned effort.
+Epic and story rollups use the sum of task estimates. Redmine records **8 h** on W5-S1 separately from its **4.5 h** of itemized tasks. Issue dates represent the current tracker plan. The handbook and confirmed presentation slot govern the actual milestones.
 
 Source workbook `LearnHub-WBS.xlsx` · [LearnHub Redmine project](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255)
 
@@ -14,38 +12,35 @@ Source workbook `LearnHub-WBS.xlsx` · [LearnHub Redmine project](https://redmin
 
 | WBS · Redmine | Epic | Planned start | Planned due | Est. h | Checkpoint |
 | --- | --- | --- | --- | ---: | --- |
-| `W1` · [#659834](https://redmine.bjitgroup.com/issues/659834) | Establish the project baseline and demonstrate LearnHub locally | 1 Dec | 4 Dec | 27.5 | Checkpoint 1 · 4 Dec |
-| `W2` · [#660711](https://redmine.bjitgroup.com/issues/660711) | Build reproducible K3s environments for local DEV and AWS PROD | 7 Dec | 11 Dec | 37.5 | Checkpoint 2 · 11 Dec |
-| `W3` · [#660767](https://redmine.bjitgroup.com/issues/660767) | Demonstrate safe production releases and service observability | 14 Dec | 18 Dec | 31.5 | Checkpoint 3 · 18 Dec |
-| `W4` · [#660768](https://redmine.bjitgroup.com/issues/660768) | Prove operational readiness and complete the client handover | 21 Dec | 24 Dec | 45 | Checkpoint 4 · 24 Dec |
+| `W1` · [#659834](https://redmine.bjitgroup.com/issues/659834) | Establish the project baseline and demonstrate LearnHub locally | 1 Dec | 4 Dec | 26.8 | Checkpoint 1 · 4 Dec |
+| `W2` · [#660711](https://redmine.bjitgroup.com/issues/660711) | Build reproducible K3s environments for local DEV and AWS PROD | 7 Dec | 11 Dec | 37.1 | Checkpoint 2 · 11 Dec |
+| `W3` · [#660767](https://redmine.bjitgroup.com/issues/660767) | Demonstrate safe production releases and service observability | 14 Dec | 18 Dec | 33 | Checkpoint 3 · 18 Dec |
+| `W4` · [#660768](https://redmine.bjitgroup.com/issues/660768) | Prove operational readiness and complete the client handover | 21 Dec | 24 Dec | 38.33 | Checkpoint 4 · 24 Dec |
+| `W5` · [#664665](https://redmine.bjitgroup.com/issues/664665) | Project Handover and Resource Cleanup | 24 Dec | 29 Dec | 4.5 | Presentation and resource cleanup |
 
-## Week 4 schedule reconciliation
+## Checkpoint and handover schedule reconciliation
 
-Epic 4 runs **21–24 December**. The W4-S5 story and its eight tasks each carry **24 December** as their Redmine planning date. Completion of the live presentation, teardown, and reflection depends on the actual handover. See the milestone references below.
+| Redmine change | Current placement |
+| --- | --- |
+| New handover epic and story | `W5` · [#664665](https://redmine.bjitgroup.com/issues/664665) → `W5-S1` · [#664673](https://redmine.bjitgroup.com/issues/664673), 24–29 December. |
+| Frozen-release preflight and client presentation | [#660852](https://redmine.bjitgroup.com/issues/660852) → `W5-S1-T1`; [#660853](https://redmine.bjitgroup.com/issues/660853) → `W5-S1-T2`. Both show 24 December as the Redmine planning date. The live demo follows the assigned presentation slot. |
+| AWS teardown | [#660854](https://redmine.bjitgroup.com/issues/660854) → `W5-S1-T3`. Planned **29 December**, estimate **2 h**. Requires the live handover and approved cleanup. |
+| Final reflection | [#660855](https://redmine.bjitgroup.com/issues/660855) remains under W4-S5 as **`W4-S5-T5`**, estimate **1 h**. Its historical 24 December tracker date precedes the live cleanup it depends on. |
+| Earlier parent links | [#659899](https://redmine.bjitgroup.com/issues/659899) is now under Week 1 [#659834](https://redmine.bjitgroup.com/issues/659834); [#659894](https://redmine.bjitgroup.com/issues/659894) is under W1-S3 [#659888](https://redmine.bjitgroup.com/issues/659888). |
 
-| Date | Workbook effort using the Redmine dates |
+| Week 4 due date | Task effort grouped by due date |
 | --- | ---: |
 | 21 Dec | 7.5 h |
-| 22 Dec | 8 h |
+| 22 Dec | 7 h |
 | 23 Dec | 8 h |
-| 24 Dec | 21.5 h |
+| 24 Dec | 15.83 h |
+| **Week 4 total** | **38.33 h** |
 
-**Capacity issue.** The December 24 workload totals **21.5 hours** with the workbook estimates, including **14.5 hours** for W4-S5. That exceeds one working day. Confirm the assigned presentation slot and sequence the closeout work with the engineering lead.
-
-Four Week 4 task estimates also differ from Redmine. The task tables retain the workbook estimates for this date revision.
-
-| WBS · Redmine | Workbook h | Redmine h |
-| --- | ---: | ---: |
-| `W4-S3-T2` · [#660841](https://redmine.bjitgroup.com/issues/660841) | 2 | 1 |
-| `W4-S4-T3` · [#660845](https://redmine.bjitgroup.com/issues/660845) | 1.5 | 1.83 |
-| `W4-S5-T7` · [#660854](https://redmine.bjitgroup.com/issues/660854) | 3 | 1 |
-| `W4-S5-T8` · [#660855](https://redmine.bjitgroup.com/issues/660855) | 1.5 | 1 |
-
-The workbook hierarchy also identifies two parent links to reconcile in Redmine. [#659899](https://redmine.bjitgroup.com/issues/659899) belongs under Week 1 [#659834](https://redmine.bjitgroup.com/issues/659834). [#659894](https://redmine.bjitgroup.com/issues/659894) belongs under W1-S3 [#659888](https://redmine.bjitgroup.com/issues/659888).
+The 24 December Week 4 due-date total includes the 1 h reflection. Week 5 separately has 2.5 h placed on 24 December and 2 h on 29 December. This is a due-date load, so reconcile the final freeze and live handover slots before treating it as a daily work schedule.
 
 ## Week 1 · Establish the project baseline and demonstrate LearnHub locally
 
-`W1` · [#659834](https://redmine.bjitgroup.com/issues/659834) · 1 Dec – 4 Dec · 27.5 h planned
+`W1` · [#659834](https://redmine.bjitgroup.com/issues/659834) · 1 Dec – 4 Dec · 26.8 h planned
 
 - **Goal**
   - Confirm scope, project ownership, and kickoff deliverables
@@ -61,7 +56,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 ### W1-S1 · LearnHub is registered and the private project workspace is ready
 
-[#659844](https://redmine.bjitgroup.com/issues/659844) · Parent `W1` · 1 Dec · 4 h planned
+[#659844](https://redmine.bjitgroup.com/issues/659844) · Parent `W1` · 1 Dec – 3 Dec · 3.8 h planned
 
 - **Goal.** Establish project ownership and the application-only code baseline
 - **Approach.** Register the application, create the private repository, grant the instructor access, and set up Redmine.
@@ -73,9 +68,9 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W1-S1-T1` · [#659873](https://redmine.bjitgroup.com/issues/659873) | Register LearnHub in the application selection sheet | 1 Dec | 1 Dec | 0.5 | — |
+| `W1-S1-T1` · [#659873](https://redmine.bjitgroup.com/issues/659873) | Register LearnHub in the application selection sheet | 1 Dec | 1 Dec | 0.3 | — |
 | `W1-S1-T2` · [#659878](https://redmine.bjitgroup.com/issues/659878) | Create the private GitHub repository and invite the instructor | 1 Dec | 1 Dec | 1 | — |
-| `W1-S1-T3` · [#659882](https://redmine.bjitgroup.com/issues/659882) | Review repository contents and commit the application-code baseline | 1 Dec | 1 Dec | 1.5 | `W1-S1-T2` |
+| `W1-S1-T3` · [#659882](https://redmine.bjitgroup.com/issues/659882) | Review repository and commit the application-code baseline | 1 Dec | 3 Dec | 1.5 | `W1-S1-T2` |
 | `W1-S1-T4` · [#659883](https://redmine.bjitgroup.com/issues/659883) | Set up the private Redmine project for tracking and evidence | 1 Dec | 1 Dec | 1 | — |
 
 <details>
@@ -97,7 +92,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
   - The instructor invitation has been sent or accepted
 - **Evidence.** Repository settings or invitation evidence
 
-#### W1-S1-T3 · Review repository contents and commit the application-code baseline
+#### W1-S1-T3 · Review repository and commit the application-code baseline
 
 - **Goal**
   - Establish a reviewable code baseline
@@ -119,7 +114,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 ### W1-S2 · LearnHub runs locally and its core workflow is ready to demonstrate
 
-[#659884](https://redmine.bjitgroup.com/issues/659884) · Parent `W1` · 2 Dec · 5 h planned
+[#659884](https://redmine.bjitgroup.com/issues/659884) · Parent `W1` · 2 Dec – 3 Dec · 5 h planned
 
 - **Goal.** Demonstrate a functioning learning management system on the local machine
 - **Approach.** Start the available local runtime, check its services, and walk through the real instructor and student workflow.
@@ -130,8 +125,8 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W1-S2-T1` · [#659885](https://redmine.bjitgroup.com/issues/659885) | Configure LearnHub locally and verify that each service starts | 2 Dec | 2 Dec | 3 | `W1-S1-T3` |
-| `W1-S2-T2` · [#659887](https://redmine.bjitgroup.com/issues/659887) | Demonstrate the instructor-to-student workflow in the local application | 2 Dec | 2 Dec | 2 | `W1-S2-T1` |
+| `W1-S2-T1` · [#659885](https://redmine.bjitgroup.com/issues/659885) | Configure LearnHub locally and verify that each service starts | 2 Dec | 3 Dec | 3 | `W1-S1-T3` |
+| `W1-S2-T2` · [#659887](https://redmine.bjitgroup.com/issues/659887) | Demonstrate the instructor-to-student workflow in the local application | 2 Dec | 3 Dec | 2 | `W1-S2-T1` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -169,9 +164,9 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W1-S3-T1` · [#659889](https://redmine.bjitgroup.com/issues/659889) | Draft the business requirements and checkpoint acceptance criteria | 1 Dec | 1 Dec | 2.5 | — |
+| `W1-S3-T1` · [#659889](https://redmine.bjitgroup.com/issues/659889) | Draft the business requirements and checkpoint acceptance criteria | 2 Dec | 3 Dec | 2.5 | — |
 | `W1-S3-T2` · [#659890](https://redmine.bjitgroup.com/issues/659890) | Build the four-epic WBS with dated stories and tasks | 2 Dec | 2 Dec | 2.5 | `W1-S3-T1` |
-| `W1-S3-T3` · [#659892](https://redmine.bjitgroup.com/issues/659892) | Prepare the project schedule with milestones, risks, and dependencies | 3 Dec | 3 Dec | 2 | `W1-S3-T2` |
+| `W1-S3-T3` · [#659892](https://redmine.bjitgroup.com/issues/659892) | Prepare the project schedule with milestones, risks, and dependencies | 1 Dec | 4 Dec | 2 | `W1-S3-T2` |
 | `W1-S3-T4` · [#659893](https://redmine.bjitgroup.com/issues/659893) | Draft Technical Specification v1 for the LearnHub application and platform | 3 Dec | 3 Dec | 2.5 | `W1-S2-T1` |
 | `W1-S3-T5` · [#659894](https://redmine.bjitgroup.com/issues/659894) | Enter the four-epic delivery hierarchy and estimates in Redmine | 4 Dec | 4 Dec | 2 | `W1-S1-T4`, `W1-S3-T2`, `W1-S3-T3`, `W1-S3-T4` |
 
@@ -223,7 +218,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 ### W1-S4 · A sample enrollment export completes the required Databricks data path
 
-[#659895](https://redmine.bjitgroup.com/issues/659895) · Parent `W1` · 1 Dec – 3 Dec · 4.5 h planned
+[#659895](https://redmine.bjitgroup.com/issues/659895) · Parent `W1` · 4 Dec · 4.5 h planned
 
 - **Goal.** Test the required cloud data handoff early with a small sample
 - **Approach.** Use a private workspace and a minimal, approved S3 path for a single end-to-end test.
@@ -235,8 +230,8 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W1-S4-T1` · [#659897](https://redmine.bjitgroup.com/issues/659897) | Create the Databricks Free Edition workspace and prepare a safe sample | 1 Dec | 1 Dec | 1 | `W1-S1-T1` |
-| `W1-S4-T2` · [#659898](https://redmine.bjitgroup.com/issues/659898) | Run one sample export through S3, Unity Catalog, and Databricks | 3 Dec | 3 Dec | 3.5 | `W1-S4-T1` |
+| `W1-S4-T1` · [#659897](https://redmine.bjitgroup.com/issues/659897) | Create the Databricks Free Edition workspace and prepare a safe sample | 4 Dec | 4 Dec | 1 | `W1-S1-T1` |
+| `W1-S4-T2` · [#659898](https://redmine.bjitgroup.com/issues/659898) | Run one sample export through S3, Unity Catalog, and Databricks | 4 Dec | 4 Dec | 3.5 | `W1-S4-T1` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -261,7 +256,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 ### W1-S5 · The instructor can review Checkpoint 1 and record a decision
 
-[#659899](https://redmine.bjitgroup.com/issues/659899) · Parent `W1` · 4 Dec · 2.5 h planned
+[#659899](https://redmine.bjitgroup.com/issues/659899) · Parent `W1` · 4 Dec · 2 h planned
 
 - **Goal.** Present the local demo and agree the delivery plan
 - **Approach.** Post the evidence in Redmine before the meeting and capture the decision and any follow-up.
@@ -272,7 +267,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W1-S5-T1` · [#659900](https://redmine.bjitgroup.com/issues/659900) | Post the Checkpoint 1 evidence page with the local demo and planning links | 4 Dec | 4 Dec | 1.5 | `W1-S2-T2`, `W1-S3-T5`, `W1-S4-T2` |
+| `W1-S5-T1` · [#659900](https://redmine.bjitgroup.com/issues/659900) | Post the Checkpoint 1 evidence page with the local demo and planning links | 4 Dec | 4 Dec | 1 | `W1-S2-T2`, `W1-S3-T5`, `W1-S4-T2` |
 | `W1-S5-T2` · [#659902](https://redmine.bjitgroup.com/issues/659902) | Present the local application and record the instructor’s plan decision | 4 Dec | 4 Dec | 1 | `W1-S5-T1` |
 
 <details>
@@ -296,7 +291,7 @@ The workbook hierarchy also identifies two parent links to reconcile in Redmine.
 
 ## Week 2 · Build reproducible K3s environments for local DEV and AWS PROD
 
-`W2` · [#660711](https://redmine.bjitgroup.com/issues/660711) · 7 Dec – 11 Dec · 37.5 h planned
+`W2` · [#660711](https://redmine.bjitgroup.com/issues/660711) · 7 Dec – 11 Dec · 37.1 h planned
 
 - **Goal**
   - Run the complete LearnHub stack in both environments
@@ -408,7 +403,7 @@ retained their identities and remained bound.
 
 ### W2-S2 · The complete LearnHub stack runs on the assigned AWS PROD node
 
-[#660770](https://redmine.bjitgroup.com/issues/660770) · Parent `W2` · 9 Dec – 11 Dec · 18 h planned
+[#660770](https://redmine.bjitgroup.com/issues/660770) · Parent `W2` · 9 Dec – 11 Dec · 17.6 h planned
 
 - **Goal.** Provision the AWS environment through Terraform and deploy LearnHub to K3s
 - **Approach.** Create a tagged single-node platform, configure private registry access, then deploy and check the application.
@@ -419,14 +414,14 @@ retained their identities and remained bound.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W2-S2-T1` · [#660777](https://redmine.bjitgroup.com/issues/660777) | Provision the approved AWS network, registry, and K3s instance with Terraform | 9 Dec | 9 Dec | 4 | `W1-S5-T2` |
-| `W2-S2-T2` · [#660778](https://redmine.bjitgroup.com/issues/660778) | Bootstrap K3s on the AWS node and publish approved application images | 9 Dec | 9 Dec | 3.5 | `W2-S2-T1`, `W2-S1-T1` |
-| `W2-S2-T3` · [#660779](https://redmine.bjitgroup.com/issues/660779) | Deploy LearnHub to AWS PROD with private stateful services | 10 Dec | 10 Dec | 3.5 | `W2-S2-T2`, `W2-S1-T4` |
+| `W2-S2-T1` · [#660777](https://redmine.bjitgroup.com/issues/660777) | Provision the approved AWS network, registry, and K3s instance with Terraform | 9 Dec | 10 Dec | 4 | `W1-S5-T2` |
+| `W2-S2-T2` · [#660778](https://redmine.bjitgroup.com/issues/660778) | Bootstrap K3s on the AWS node and publish approved application images | 9 Dec | 10 Dec | 3.5 | `W2-S2-T1`, `W2-S1-T1` |
+| `W2-S2-T3` · [#660779](https://redmine.bjitgroup.com/issues/660779) | Deploy LearnHub to AWS PROD with private stateful services | 10 Dec | 11 Dec | 3.5 | `W2-S2-T2`, `W2-S1-T4` |
 | `W2-S2-T4` · [#660780](https://redmine.bjitgroup.com/issues/660780) | Automate the AWS workday start and shutdown schedule and verify recovery | 10 Dec | 10 Dec | 2 | `W2-S2-T3` |
 | `W2-S2-T5` · [#660781](https://redmine.bjitgroup.com/issues/660781) | Run the PROD smoke workflow and check single-node resource headroom | 11 Dec | 11 Dec | 2 | `W2-S2-T3` |
 | `W2-S2-T6` · [#660782](https://redmine.bjitgroup.com/issues/660782) | Audit AWS tags and record the second Week 2 cost check | 11 Dec | 11 Dec | 1 | `W2-S2-T7` |
-| `W2-S2-T7` · [#660783](https://redmine.bjitgroup.com/issues/660783) | Capture the first AWS cost and ownership baseline for PROD | 9 Dec | 9 Dec | 0.5 | `W2-S2-T1` |
-| `W2-S2-T8` · [#660784](https://redmine.bjitgroup.com/issues/660784) | Verify the PROD Terraform plan and document the rebuild sequence | 11 Dec | 11 Dec | 1.5 | `W2-S2-T5` |
+| `W2-S2-T7` · [#660783](https://redmine.bjitgroup.com/issues/660783) | Capture the first AWS cost and ownership baseline for PROD | 9 Dec | 10 Dec | 0.3 | `W2-S2-T1` |
+| `W2-S2-T8` · [#660784](https://redmine.bjitgroup.com/issues/660784) | Verify the PROD Terraform plan and document the rebuild sequence | 11 Dec | 11 Dec | 1.3 | `W2-S2-T5` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -544,7 +539,7 @@ retained their identities and remained bound.
 
 ## Week 3 · Demonstrate safe production releases and service observability
 
-`W3` · [#660767](https://redmine.bjitgroup.com/issues/660767) · 14 Dec – 18 Dec · 31.5 h planned
+`W3` · [#660767](https://redmine.bjitgroup.com/issues/660767) · 14 Dec – 18 Dec · 33 h planned
 
 - **Goal**
   - Promote a tested, scanned image from DEV to PROD with approval
@@ -561,7 +556,7 @@ retained their identities and remained bound.
 
 ### W3-S1 · A tested service release reaches PROD and can be safely rolled back
 
-[#660787](https://redmine.bjitgroup.com/issues/660787) · Parent `W3` · 14 Dec – 17 Dec · 12.5 h planned
+[#660787](https://redmine.bjitgroup.com/issues/660787) · Parent `W3` · 14 Dec – 17 Dec · 13.5 h planned
 
 - **Goal.** Automate a one-service release and roll it back under traffic
 - **Approach.** Use service-scoped pipeline jobs with tests and security checks, promote by digest, and validate rollback with continuous requests.
@@ -575,7 +570,7 @@ retained their identities and remained bound.
 | `W3-S1-T1` · [#660796](https://redmine.bjitgroup.com/issues/660796) | Configure service-scoped CI with targeted tests and container builds | 14 Dec | 14 Dec | 3.5 | `W2-S3-T2` |
 | `W3-S1-T2` · [#660797](https://redmine.bjitgroup.com/issues/660797) | Scan candidate images and publish approved digests with build evidence | 14 Dec | 14 Dec | 2.5 | `W3-S1-T1` |
 | `W3-S1-T3` · [#660798](https://redmine.bjitgroup.com/issues/660798) | Promote the tested DEV image digest through an approval-controlled PROD release | 15 Dec | 15 Dec | 4 | `W3-S1-T2` |
-| `W3-S1-T4` · [#660799](https://redmine.bjitgroup.com/issues/660799) | Exercise a bad stateless release and roll back while probing availability | 17 Dec | 17 Dec | 2.5 | `W3-S1-T3` |
+| `W3-S1-T4` · [#660799](https://redmine.bjitgroup.com/issues/660799) | Exercise a bad stateless release and roll back while probing availability | 17 Dec | 17 Dec | 3.5 | `W3-S1-T3` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -631,7 +626,7 @@ retained their identities and remained bound.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
-| `W3-S2-T1` · [#660800](https://redmine.bjitgroup.com/issues/660800) | Define the service-level target and the signals for every LearnHub service | 14 Dec | 14 Dec | 2 | `W2-S2-T5` |
+| `W3-S2-T1` · [#660800](https://redmine.bjitgroup.com/issues/660800) | Define the service-level target and the signals for every LearnHub service | 14 Dec | 17 Dec | 2 | `W2-S2-T5` |
 | `W3-S2-T2` · [#660805](https://redmine.bjitgroup.com/issues/660805) | Publish health checks, structured logs, and an operator dashboard | 15 Dec | 15 Dec | 3 | `W3-S2-T1` |
 | `W3-S2-T3` · [#660806](https://redmine.bjitgroup.com/issues/660806) | Trigger a controlled service failure and verify alert delivery and recovery | 17 Dec | 17 Dec | 2 | `W3-S2-T2` |
 | `W3-S2-T4` · [#660808](https://redmine.bjitgroup.com/issues/660808) | Measure the agreed service-level indicator and record the result | 18 Dec | 18 Dec | 1.5 | `W3-S2-T2`, `W3-S2-T3` |
@@ -673,7 +668,7 @@ retained their identities and remained bound.
 
 ### W3-S3 · Checkpoint 3 can verify the release path and operational signals
 
-[#660789](https://redmine.bjitgroup.com/issues/660789) · Parent `W3` · 15 Dec – 18 Dec · 3.5 h planned
+[#660789](https://redmine.bjitgroup.com/issues/660789) · Parent `W3` · 15 Dec – 18 Dec · 4 h planned
 
 - **Goal.** Show the automated release, rollback, and health evidence to the client
 - **Approach.** Link the evidence ahead of the review and demonstrate the release and monitoring scenarios.
@@ -684,7 +679,7 @@ retained their identities and remained bound.
 | --- | --- | --- | --- | ---: | --- |
 | `W3-S3-T1` · [#660814](https://redmine.bjitgroup.com/issues/660814) | Confirm pre-holiday AWS shutdown and record the midweek cost check | 15 Dec | 15 Dec | 1 | `W2-S2-T4` |
 | `W3-S3-T2` · [#660816](https://redmine.bjitgroup.com/issues/660816) | Post Checkpoint 3 release, rollback, service-level, and alert evidence | 18 Dec | 18 Dec | 1.5 | `W3-S1-T4`, `W3-S2-T4` |
-| `W3-S3-T3` · [#660818](https://redmine.bjitgroup.com/issues/660818) | Demonstrate a safe production change and an operational alert at Checkpoint 3 | 18 Dec | 18 Dec | 1 | `W3-S3-T2` |
+| `W3-S3-T3` · [#660818](https://redmine.bjitgroup.com/issues/660818) | Demonstrate a safe production change and an operational alert at Checkpoint 3 | 18 Dec | 18 Dec | 1.5 | `W3-S3-T2` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -773,7 +768,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 
 ## Week 4 · Prove operational readiness and complete the client handover
 
-`W4` · [#660768](https://redmine.bjitgroup.com/issues/660768) · 21 Dec – 24 Dec · 45 h planned
+`W4` · [#660768](https://redmine.bjitgroup.com/issues/660768) · 21 Dec – 24 Dec · 38.33 h planned
 
 - **Goal**
   - Show recoverability, security, reporting, and cost control
@@ -890,7 +885,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 
 ### W4-S3 · LearnHub access and AWS spending are checked against the project rules
 
-[#660793](https://redmine.bjitgroup.com/issues/660793) · Parent `W4` · 21 Dec – 24 Dec · 4.5 h planned
+[#660793](https://redmine.bjitgroup.com/issues/660793) · Parent `W4` · 21 Dec – 24 Dec · 3.5 h planned
 
 - **Goal.** Verify least privilege, exposure, secret handling, and actual cost
 - **Approach.** Inspect role permissions, network access and secret references, then compare actual spend with a monthly projection.
@@ -902,7 +897,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
 | `W4-S3-T1` · [#660840](https://redmine.bjitgroup.com/issues/660840) | Record the first Week 4 AWS cost check and investigate unusual spend | 21 Dec | 21 Dec | 1 | `W2-S2-T6`, `W3-S4-T3` |
-| `W4-S3-T2` · [#660841](https://redmine.bjitgroup.com/issues/660841) | Audit secret handling, network exposure, and least-privilege access | 22 Dec | 22 Dec | 2 | `W2-S2-T3`, `W3-S4-T1` |
+| `W4-S3-T2` · [#660841](https://redmine.bjitgroup.com/issues/660841) | Audit secret handling, network exposure, and least-privilege access | 22 Dec | 22 Dec | 1 | `W2-S2-T3`, `W3-S4-T1` |
 | `W4-S3-T3` · [#660842](https://redmine.bjitgroup.com/issues/660842) | Record the second cost check and publish the AWS Cost Report | 24 Dec | 24 Dec | 1.5 | `W4-S3-T1`, `W4-S3-T2` |
 
 <details>
@@ -935,7 +930,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 
 ### W4-S4 · The instructor can review the operational documentation and Checkpoint 4 evidence
 
-[#660794](https://redmine.bjitgroup.com/issues/660794) · Parent `W4` · 23 Dec – 24 Dec · 8 h planned
+[#660794](https://redmine.bjitgroup.com/issues/660794) · Parent `W4` · 23 Dec – 24 Dec · 8.33 h planned
 
 - **Goal.** Complete the required operating and handover package
 - **Approach.** Prepare the runbook, recovery documents, cost report, and final technical specification with decision records.
@@ -948,7 +943,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 | --- | --- | --- | --- | ---: | --- |
 | `W4-S4-T1` · [#660843](https://redmine.bjitgroup.com/issues/660843) | Write the Operations Runbook for deployments, alerts, and data job support | 23 Dec | 23 Dec | 2.5 | `W4-S1-T1`, `W4-S2-T2` |
 | `W4-S4-T2` · [#660844](https://redmine.bjitgroup.com/issues/660844) | Publish the Recovery Plan and Test Report with observed RTO and RPO | 24 Dec | 24 Dec | 1.5 | `W4-S1-T2`, `W4-S1-T3` |
-| `W4-S4-T3` · [#660845](https://redmine.bjitgroup.com/issues/660845) | Finalize the Technical Specification and consolidate architectural Decision Records | 24 Dec | 24 Dec | 1.5 | `W4-S3-T2`, `W4-S4-T1` |
+| `W4-S4-T3` · [#660845](https://redmine.bjitgroup.com/issues/660845) | Finalize the Technical Specification and consolidate architectural Decision Records | 24 Dec | 24 Dec | 1.83 | `W4-S3-T2`, `W4-S4-T1` |
 | `W4-S4-T4` · [#660846](https://redmine.bjitgroup.com/issues/660846) | Post Checkpoint 4 evidence for recovery, security, data, cost, and operations | 24 Dec | 24 Dec | 1.5 | `W4-S1-T3`, `W4-S2-T3`, `W4-S3-T3`, `W4-S4-T2`, `W4-S4-T3` |
 | `W4-S4-T5` · [#660847](https://redmine.bjitgroup.com/issues/660847) | Demonstrate operational readiness and confirm the Christmas shutdown | 24 Dec | 24 Dec | 1 | `W4-S4-T4` |
 
@@ -994,17 +989,10 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 
 ### W4-S5 · The final release is frozen, presented, and cleaned up
 
-[#660795](https://redmine.bjitgroup.com/issues/660795) · Parent `W4` · 24 Dec · 14.5 h planned
+[#660795](https://redmine.bjitgroup.com/issues/660795) · Parent `W4` · 24 Dec · 8.5 h planned
 
-- **Goal.** Hand over the verified release and remove allocated AWS resources
-- **Approach.** Apply both freezes, submit the release package, rehearse the live demo, then verify teardown and close the engagement.
-- **Done when**
-  - The tag, declaration, and slides meet the freezes
-  - The live demo and teardown are complete, and the reflection and time entries are recorded
-- **Evidence**
-  - Final tag and Redmine submissions
-  - Final demo and no-billable-resources evidence
-  - Reflection and completed time logs
+- **Goal.** Prepare the frozen release and submit the handover material. Record the reflection once delivery and cleanup evidence is available.
+- **Evidence.** Reviewed release candidate, rehearsal checklist, final release declaration and slides, reflection and reconciled time logs.
 
 | WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
 | --- | --- | --- | --- | ---: | --- |
@@ -1012,10 +1000,7 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 | `W4-S5-T2` · [#660849](https://redmine.bjitgroup.com/issues/660849) | Rehearse the live release, alert, recovery, and teardown sequence | 24 Dec | 24 Dec | 2 | `W4-S5-T1` |
 | `W4-S5-T3` · [#660850](https://redmine.bjitgroup.com/issues/660850) | Prepare the release declaration and the client presentation slides | 24 Dec | 24 Dec | 2 | `W4-S4-T5` |
 | `W4-S5-T4` · [#660851](https://redmine.bjitgroup.com/issues/660851) | Tag the final release and submit the declaration and slides in Redmine | 24 Dec | 24 Dec | 2.5 | `W4-S5-T1`, `W4-S5-T2`, `W4-S5-T3` |
-| `W4-S5-T5` · [#660852](https://redmine.bjitgroup.com/issues/660852) | Verify the frozen release and prepare the live handover environment | 24 Dec | 24 Dec | 1.5 | `W4-S5-T4` |
-| `W4-S5-T6` · [#660853](https://redmine.bjitgroup.com/issues/660853) | Present LearnHub and demonstrate delivery, alerting, and recovery to the client | 24 Dec | 24 Dec | 1 | `W4-S5-T5` |
-| `W4-S5-T7` · [#660854](https://redmine.bjitgroup.com/issues/660854) | Start AWS teardown live and verify that no billable resources remain | 24 Dec | 24 Dec | 3 | `W4-S5-T6` |
-| `W4-S5-T8` · [#660855](https://redmine.bjitgroup.com/issues/660855) | Publish the final reflection and reconcile Redmine closures and time logs | 24 Dec | 24 Dec | 1.5 | `W4-S5-T7` |
+| `W4-S5-T5` · [#660855](https://redmine.bjitgroup.com/issues/660855) | Publish the final reflection and reconcile Redmine closures and time logs | 24 Dec | 24 Dec | 1 | `W5-S1-T3` |
 
 <details>
 <summary>Task goals, acceptance criteria, and evidence</summary>
@@ -1047,24 +1032,53 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 - **Approach.** Record the exact production digests and versions, verify the final release tag, and submit the declaration and slides by the final freeze.
 - **Done when**
   - The tag identifies the reviewed release
-  - The final declaration and slides are submitted on Dec 29
+  - The final declaration and slides are submitted by the confirmed final-freeze deadline
 - **Evidence.** Git tag, digest list, and Redmine submission links
 
-#### W4-S5-T5 · Verify the frozen release and prepare the live handover environment
+#### W4-S5-T5 · Publish the final reflection and reconcile Redmine closures and time logs
+
+- **Goal.** Complete the individual project handover
+- **Approach.** Record what worked, what should change, and the hardest issue resolved. Finish genuine time entries and close tickets with evidence attached.
+- **Done when.** The reflection is posted and ticket status and time logs match the actual work
+- **Evidence.** Reflection note, final Redmine statuses, and time entries
+
+</details>
+
+## Week 5 · Project Handover and Resource Cleanup
+
+`W5` · [#664665](https://redmine.bjitgroup.com/issues/664665) · 24 Dec – 29 Dec · 4.5 h planned across tasks
+
+### W5-S1 · Project delivery to client on presentation day
+
+[#664673](https://redmine.bjitgroup.com/issues/664673) · Parent `W5` · 24 Dec – 29 Dec · 8 h story estimate in Redmine, 4.5 h across its three tasks
+
+- **Goal.** Verify the frozen release, demonstrate the service and its recovery, and tear down owned AWS resources at the end of the assigned slot.
+- **Done when.** The presentation and post-destroy inventory are available, and cleanup evidence is posted. The Week 4 reflection uses the actual handover outcome.
+
+| WBS · Redmine | Task | Planned start | Planned due | Est. h | Depends on |
+| --- | --- | --- | --- | ---: | --- |
+| `W5-S1-T1` · [#660852](https://redmine.bjitgroup.com/issues/660852) | Verify the frozen release and prepare the live handover environment | 24 Dec | 24 Dec | 1.5 | `W4-S5-T4` |
+| `W5-S1-T2` · [#660853](https://redmine.bjitgroup.com/issues/660853) | Present LearnHub and demonstrate delivery, alerting, and recovery to the client | 24 Dec | 24 Dec | 1 | `W5-S1-T1` |
+| `W5-S1-T3` · [#660854](https://redmine.bjitgroup.com/issues/660854) | Start AWS teardown live and verify that no billable resources remain | 29 Dec | 29 Dec | 2 | `W5-S1-T2` |
+
+<details>
+<summary>Task goals, acceptance criteria, and evidence</summary>
+
+#### W5-S1-T1 · Verify the frozen release and prepare the live handover environment
 
 - **Goal.** Have the live platform ready before the presentation
 - **Approach.** Start the approved environment before the slot, confirm health and demo credentials, and verify the presubmitted release and evidence links.
 - **Done when.** The reviewed release is healthy and each demo entry point is available
 - **Evidence.** Pre-demo readiness checklist and final release reference
 
-#### W4-S5-T6 · Present LearnHub and demonstrate delivery, alerting, and recovery to the client
+#### W5-S1-T2 · Present LearnHub and demonstrate delivery, alerting, and recovery to the client
 
 - **Goal.** Demonstrate the platform and explain its trade-offs
 - **Approach.** Present service level, recovery results, and cost. Use the reviewed demonstration procedure and release artifacts prepared before the freeze, then answer the instructor’s questions.
 - **Done when.** The application, a production change, alerting, and recovery are shown within the allocated session
 - **Evidence.** Presentation notes and live demo evidence
 
-#### W4-S5-T7 · Start AWS teardown live and verify that no billable resources remain
+#### W5-S1-T3 · Start AWS teardown live and verify that no billable resources remain
 
 - **Goal.** Remove project AWS resources and prove cleanup
 - **Approach.** Run the reviewed project-scoped destroy at the end of the presentation. Check the allocated region and account inventory for attributable resources and document any Cost Explorer lag.
@@ -1072,13 +1086,6 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
   - No owned billable resources remain after verification
   - Cleanup evidence is posted the same day
 - **Evidence.** Destroy output, post-destroy inventory, and Redmine evidence link
-
-#### W4-S5-T8 · Publish the final reflection and reconcile Redmine closures and time logs
-
-- **Goal.** Complete the individual project handover
-- **Approach.** Record what worked, what should change, and the hardest issue resolved. Finish genuine time entries and close tickets with evidence attached.
-- **Done when.** The reflection is posted and ticket status and time logs match the actual work
-- **Evidence.** Reflection note, final Redmine statuses, and time entries
 
 </details>
 
@@ -1107,6 +1114,21 @@ The [Technical Specification v2](04-technical-specification.md) links the decisi
 | Checkpoint 4 | 24 Dec | Must-have 10 · Operational handover documents | `W4-S3-T3`, `W4-S4-T1`, `W4-S4-T2`, `W4-S4-T3` | Runbook, Recovery Plan and Test Report, Cost Report, final Technical Specification, and Decision Records. | Timeline |
 | Checkpoint 4 | 24 Dec | Checkpoint evidence and Christmas shutdown | `W4-S4-T4`, `W4-S4-T5` | Requirements 6–10 linked before the review and stop confirmed before Dec 25. | Timeline |
 
+## Checkpoint 4 document readiness
+
+Checked against the Redmine tasks, the Academy documentation guideline, and the working-tree evidence on **24 December 2026**. Redmine marked the cost, security, backup, restore, broker and reporting evidence tasks Resolved at the time of the read. The runbook, recovery report, final specification, evidence page and checkpoint review tasks were still Assigned.
+
+| Deliverable | Readiness | Evidence or remaining work |
+| --- | --- | --- |
+| Operations Runbook · [#660843](https://redmine.bjitgroup.com/issues/660843) | **Written locally** | [Runbook and review checklist](06-runbook.md) cover deploy, rollback, alerts, teardown/rebuild and data-job recovery. Publish the reviewed version and link it in Redmine. |
+| Recovery Plan and Test Report · [#660844](https://redmine.bjitgroup.com/issues/660844) | **Can be written now** | Consolidate [backup #660834](https://redmine.bjitgroup.com/issues/660834), [database restore #660835](https://redmine.bjitgroup.com/issues/660835) and [broker drill #660836](https://redmine.bjitgroup.com/issues/660836) as `docs/07-recovery.md`. Distinguish the isolated database RTO **5m 19s**, recovery-point age **~4h 11m**, and **166 matching records** from broker and PROD rollback results. Include transient broker queue recovery limits. |
+| AWS Cost Report · [#660842](https://redmine.bjitgroup.com/issues/660842) | **Written locally** | [Cost Report](aws-cost-report.md) includes the two checks, service and daily breakdowns, forecasts, and the monthly assumptions. The Academy naming convention for the published document is `docs/08-cost-report.md`. |
+| Final Technical Specification and ADRs · [#660845](https://redmine.bjitgroup.com/issues/660845) | **Can be finalized now** | [ADR index](adr/README.md) covers the current choices. Update the [TSD](04-technical-specification.md) against current source and the [editable architecture](diagrams/architecture-v1.drawio). Replace planned reporting and prior host-cron descriptions with current deployment, monitoring, backup and analytics behavior. Record effective Grafana retention and publisher permissions as verification or remediation items where evidence is still open. |
+| Checkpoint 4 evidence page · [#660846](https://redmine.bjitgroup.com/issues/660846) | **Can be assembled now** | Link the evidence for requirements 6–10, scheduled backup and Databricks job history, and the finalized document package. Publication depends on the reviewed files and working private links. |
+| Readiness demo and Christmas shutdown · [#660847](https://redmine.bjitgroup.com/issues/660847) | **Requires observed event and review** | Schedule configuration is available. Attach the actual 24 December stop event or authorized schedule evidence and record reviewer feedback. |
+| Release declaration and slides · [#660850](https://redmine.bjitgroup.com/issues/660850) · [#660851](https://redmine.bjitgroup.com/issues/660851) | **Draftable now** | Document the current verified release as the candidate. The final declaration requires the accepted tag, digest set, measured results, costs and known issues. Label the SLI observation window and vantage precisely. The workspace evidence does not establish a scored 480-slot external window. |
+| Presentation, cleanup proof and reflection · [#660853](https://redmine.bjitgroup.com/issues/660853) · [#660854](https://redmine.bjitgroup.com/issues/660854) · [#660855](https://redmine.bjitgroup.com/issues/660855) | **Requires actual handover** | Prepare the checklist now. The completed proof needs the live presentation, approved AWS destroy, post-destroy inventory, reflection and actual time entries. |
+
 ## Release and handover milestone references
 
 The original workbook follows the **Project Deliverables and Timeline**, which places feature freeze on **28 December**, final freeze on **29 December**, and handover on **30 December**. The **Documentation Guideline** instead lists **24 December at 17:00** for the release declaration and slides and lists **28 or 29 December** as the presentation day for cleanup and reflection. Confirm the effective deadlines and assigned slot with the engineering lead. The dates below reproduce the workbook’s milestone references.
@@ -1115,5 +1137,5 @@ The original workbook follows the **Project Deliverables and Timeline**, which p
 | --- | --- | --- | --- | --- | --- |
 | Feature freeze | 28 Dec | Restrict changes and prepare the handover | `W4-S5-T1`, `W4-S5-T2`, `W4-S5-T3` | Freeze note, rehearsed live sequence, and draft release documents. | Timeline |
 | Final freeze | 29 Dec | Tag release and submit declaration and slides | `W4-S5-T4` | Git tag and submitted production declaration and presentation of at most eight slides. | Timeline |
-| Handover | 30 Dec | Present LearnHub and begin teardown live | `W4-S5-T5`, `W4-S5-T6`, `W4-S5-T7` | Application, PROD release, alert, and recovery demo followed by verified teardown. | Timeline |
-| Handover | 30 Dec | Post cleanup proof, reflection, and time logs | `W4-S5-T7`, `W4-S5-T8` | No owned billable resources remain and Redmine contains cleanup proof, reflection, and accurate time entries. | Timeline |
+| Handover | 30 Dec | Present LearnHub and begin teardown live | `W5-S1-T1`, `W5-S1-T2`, `W5-S1-T3` | Application, PROD release, alert, and recovery demo followed by verified teardown. | Timeline |
+| Handover | 30 Dec | Post cleanup proof, reflection, and time logs | `W5-S1-T3`, `W4-S5-T5` | No owned billable resources remain and Redmine contains cleanup proof, reflection, and accurate time entries. | Timeline |
