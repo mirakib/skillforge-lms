@@ -1,8 +1,0 @@
-flowchart LR
-    Start["Owner dispatches<br/>dev-and-prod"] --> Release["Verified ECR release<br/>Eight digests and SBOMs"]
-    Release --> Dev["DEV release record<br/>Argo Core syncs Helm"]
-    Dev --> VerifyDev["DEV verification<br/>Health, digests and smoke"]
-    VerifyDev -->|Pass| Prod["PROD release record<br/>Argo Core syncs Helm"]
-    Prod --> VerifyProd["PROD verification<br/>Health, digests and smoke"]
-    VerifyDev -->|Fail after promotion| Rollback["Restore previous record for the affected environment<br/>Verify Argo recovery and smoke checks"]
-    VerifyProd -->|Fail after promotion| Rollback
