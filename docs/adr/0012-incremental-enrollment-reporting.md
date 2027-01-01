@@ -13,4 +13,4 @@
 
 The 24 December drill replayed one date twice, backfilled two earlier dates, and rebuilt three days from retained raw. The rebuild reconciled **33 enrollments and 12 completions**, with no duplicate or mismatched enrollments in the tested data. The published Gold snapshot stayed unchanged during the isolated rehearsal.
 
-**Evidence** · [Export #660827](https://redmine.bjitgroup.com/issues/660827) · [Loader #660829](https://redmine.bjitgroup.com/issues/660829) · [Reporting and failure email #660838](https://redmine.bjitgroup.com/issues/660838) · [Recovery #660839](https://redmine.bjitgroup.com/issues/660839) · [Databricks drill run](https://dbc-9e65404d-a1d6.cloud.databricks.com/?o=7474645105769158#job/689492937800209/run/563407176027907) · [Job source](../../infra/data-jobs) · [Operator guide](../06-runbook.md)
+**Implementation** · [Job source](../../infra/data-jobs) · [Operator guide](../06-runbook.md)

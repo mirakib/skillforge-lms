@@ -8,11 +8,11 @@
 | Tier / SLA | Academy pilot. **PROD catalog availability target ≥99.0% during scheduled service**. Contractual SLA and formal tier: `[OWNER_APPROVED_SLA_AND_TIER]`. |
 | Owner team | LearnHub / BJIT Academy DevOps · repository owner `mirakib` |
 | Primary on-call rotation | `[ON_CALL_ROSTER_URL]` · operational contact `moshrekul.islam@bjitacademy.com` |
-| Escalation channel | `[INCIDENT_CHANNEL_OR_PHONE]` · record the incident in the [LearnHub Redmine project](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255) |
+| Escalation channel | `[INCIDENT_CHANNEL_OR_PHONE]` |
 | Repository | [mirakib/skillforge-lms](https://github.com/mirakib/skillforge-lms) |
 | Version / last reviewed | **1.1 · 2026-12-24 Asia/Dhaka** · verified release [v1.0.0](09-release-declaration.md) |
 | Review cadence | At every change to deployment, permissions, schedule, alerting or data jobs. Proposed routine review monthly and after each SEV-1/2. |
-| Handover | [W4-S4-T1 · #660843](https://redmine.bjitgroup.com/issues/660843) · review checklist in §10 |
+| Handover | Review checklist in §10 |
 
 ## 2. Table of Contents
 
@@ -36,7 +36,7 @@
   - [Release to DEV and promote to PROD](#release-to-dev-and-promote-to-prod)
 - [6. Rapid Triage & Diagnostics (First 5 Minutes)](#6-rapid-triage--diagnostics-first-5-minutes)
   - [First five minutes at the console](#first-five-minutes-at-the-console)
-  - [Metrics, logs and job evidence](#metrics-logs-and-job-evidence)
+  - [Metrics, logs and job status](#metrics-logs-and-job-status)
 - [7. Mitigation & Remediation Procedures](#7-mitigation--remediation-procedures)
   - [Restore visibility or client access](#restore-visibility-or-client-access)
   - [Recover a failed release](#recover-a-failed-release)
@@ -52,8 +52,8 @@
   - [Stop conditions and contacts](#stop-conditions-and-contacts)
   - [Stakeholder update](#stakeholder-update)
 - [10. Post-Incident Checklist & Maintenance](#10-post-incident-checklist--maintenance)
-  - [Evidence and follow-up](#evidence-and-follow-up)
-  - [Handover review checklist for task 660843](#handover-review-checklist-for-task-660843)
+  - [Follow-up](#follow-up)
+  - [Handover review checklist](#handover-review-checklist)
 
 ## 3. Service Overview & Critical Links
 
@@ -68,7 +68,7 @@ LearnHub learners browse courses, sign in and enroll. An unavailable frontend or
 | Alert definitions / delivery | [Live alert rules](https://goldcobra3340.grafana.net/alerting/list) · [versioned rules](https://github.com/mirakib/skillforge-lms/blob/main/infra/grafana/alerts.yaml) · [contact points](https://goldcobra3340.grafana.net/alerting/notifications) |
 | CI/CD | [Build, release and deploy](https://github.com/mirakib/skillforge-lms/actions/workflows/pipeline.yml) · [publish monitoring](https://github.com/mirakib/skillforge-lms/actions/workflows/publish-monitoring.yml) |
 | Data support | [Workspace jobs](https://dbc-9e65404d-a1d6.cloud.databricks.com/jobs?o=7474645105769158) · [private Gold dashboard](https://dbc-9e65404d-a1d6.cloud.databricks.com/dashboardsv3/01f1fded367f1ab1a7e61c28c41cf4ed/published?o=7474645105769158) |
-| Architecture | [Technical specification](04-technical-specification.md) · [architecture diagram source](diagrams/architecture-v1.drawio) · [deployment records](https://github.com/mirakib/skillforge-lms/tree/main/infra/gitops/releases) |
+| Architecture | [Technical specification](04-technical-specification.md) · [architecture diagram source](diagrams/learnhub-architecture-v1.drawio.xml) · [deployment records](https://github.com/mirakib/skillforge-lms/tree/main/infra/gitops/releases) |
 | Distributed tracing | No tracing backend identified. Use UTC time, cluster, service, HTTP status and Kubernetes events to correlate. |
 | Feature flags | No separate flag service identified. Reviewed Helm values and GitOps records control workload settings. |
 | Status page | `[STATUS_PAGE_URL_IF_ASSIGNED]`. Use the incident channel and §9 update template until assigned. |
@@ -102,7 +102,7 @@ AWS/Kubernetes configured exclusions at review include **2026-12-16 and 2026-12-
 | DEV | `learnhub-dev` Synced/Healthy at `60a3038f678152bc0a50e4136b34baee4722bc16`, release **`v1.0.0`**. The eight workload digests and functional smoke passed. DEV PVCs use `local-path`. |
 | PROD | Same app revision and eight digests. EC2 `i-01c26f1dcec5dcf1a` in `ap-southeast-1`. Ingress `learnhub`, class `traefik`, wildcard host, port **80**. Resolve the public IP from EC2. |
 | Data jobs | Both PROD CronJobs `SUSPEND=False` and node credential broker active at review. Validator `603913786901281`, loader `155838253290399`, schedule `UNPAUSED`, failure email configured. The 24 December receipt, successful load and backup manifest were verified. |
-| Monitoring | Both clusters’ agents ready. DEV monitoring `e46db6522e7ca411b423d4be1cdcb548d8d4e790`; PROD `561f1d7873db05fe9e7f00771303ead1a081a550`. Publisher reported 2 dashboards and 32 rules. [Publishing run](https://github.com/mirakib/skillforge-lms/actions/runs/51328560267) |
+| Monitoring | Both clusters’ agents ready. DEV monitoring `e46db6522e7ca411b423d4be1cdcb548d8d4e790`; PROD `561f1d7873db05fe9e7f00771303ead1a081a550`. Publisher reported 2 dashboards and 32 rules. |
 
 These are point-in-time observations. Use §6 for current state. The publisher receipt confirms provisioning; check Grafana Explore for sample freshness and the mailbox for actual delivery.
 
@@ -580,7 +580,7 @@ k -n "$NS" exec rabbitmq-0 -- rabbitmqctl list_queues name messages_ready messag
 
 For private API timeouts check `systemctl status learnhub-prod-kube-tunnel` on WSL and SSM instance status. For healthy pods plus a public timeout, first compare current IP and the client's egress CIDR with the security group. Keep private ports closed.
 
-### Metrics, logs and job evidence
+### Metrics, logs and job status
 
 Grafana Explore → Prometheus. Set **Last 30 minutes** and use Range to locate the first failing minute.
 
@@ -760,7 +760,7 @@ databricks jobs run-now --json "$request" --profile "$DBX"
 )
 ```
 
-**Clean reconstruction:** in Databricks SQL create `CREATE SCHEMA workspace.<RECOVERY_SCHEMA>` and `CREATE VOLUME workspace.<RECOVERY_SCHEMA>.learnhub_raw` after substituting the approved unused identifier. Use a new authorized **catalog/schema/volume**, e.g. `/Volumes/workspace/<RECOVERY_SCHEMA>/learnhub_raw`. The loader derives output schema from the volume. Set `VOL` to the recovery volume and repeat the retained-byte upload/validator block for every date. The validator accepts absolute `/Volumes/...` paths, checks SHA-256, six headers, UUIDs, row count and duplicates, and writes receipts with the new absolute paths. Pass the same `volume` to the loader. Load each retained day, reconcile all layers and compare to the known snapshot before switching dashboard queries. [Historical replay/backfill/rebuild run](https://dbc-9e65404d-a1d6.cloud.databricks.com/?o=7474645105769158#job/689492937800209/run/563407176027907)
+**Clean reconstruction:** in Databricks SQL create `CREATE SCHEMA workspace.<RECOVERY_SCHEMA>` and `CREATE VOLUME workspace.<RECOVERY_SCHEMA>.learnhub_raw` after substituting the approved unused identifier. Use a new authorized **catalog/schema/volume**, e.g. `/Volumes/workspace/<RECOVERY_SCHEMA>/learnhub_raw`. The loader derives output schema from the volume. Set `VOL` to the recovery volume and repeat the retained-byte upload/validator block for every date. The validator accepts absolute `/Volumes/...` paths, checks SHA-256, six headers, UUIDs, row count and duplicates, and writes receipts with the new absolute paths. Pass the same `volume` to the loader. Load each retained day, reconcile all layers and compare to the known snapshot before switching dashboard queries.
 
 **Undo / stop:** leave the published schema/dashboard in place during reconstruction. If a production replay yields mismatches, pause further runs, record Delta history (`DESCRIBE HISTORY workspace.default.learnhub_enrollment_gold`), preserve raw and compare all four table versions with the data owner before any coordinated restoration.
 
@@ -944,7 +944,7 @@ Preserve dated CSV/query export, source vantage, UTC window and calculator outpu
 
 ### Backup and analytics reconciliation
 
-| Stage | Required proof |
+| Stage | Expected result |
 |---|---|
 | Backup | Kubernetes Job completed, final S3 manifest and four expected files, sizes and SHA-256 match. Prove restorability with isolated reads periodically. |
 | Export | `succeeded` event with key, rows, checksum and validator run ID; S3 cursor committed through cutoff. Same bytes in Unity Catalog and `_validated/<date>.json` present. |
@@ -982,33 +982,33 @@ SELECT SUM(enrollments) AS enrollments, SUM(completions) AS completions FROM wor
 ```text
 [SEV-__] LearnHub [DEV/PROD/DATA] — [investigating/mitigating/recovered]
 Started [UTC] / [Asia/Dhaka]. Users affected: [journey, scope, observed rate].
-Last good [time, release or batch]. Current evidence [probe good/failed/missing or job/run ID].
+Last good [time, release or batch]. Current status [probe good/failed/missing or job/run ID].
 Action [what, by whom, expected effect]. Data integrity [verified/under investigation].
 Owner [name]. Next update [UTC]. Incident [link]. Recovery decision [owner/time].
 ```
 
 ## 10. Post-Incident Checklist & Maintenance
 
-### Evidence and follow-up
+### Follow-up
 
 - [ ] Record declaration, detection, alert delivery, acknowledgment, first failed request, mitigation, last failure and verified recovery in UTC.
-- [ ] Save sanitized CLI output for before/after Argo status, workload readiness, digest comparison, probes, relevant events, workflow run and recovery status. Include failed and missing samples.
-- [ ] For data incidents attach manifest/checksum results, date, row counts, job IDs and SQL reconciliation. Keep raw learner data and private dumps in approved restricted storage.
+- [ ] Check Argo sync, workload readiness, digests and probes after recovery. Count failed and missing samples.
+- [ ] For data incidents verify manifest checksums, date, row counts, job IDs and SQL reconciliation. Keep raw learner data and private dumps in approved restricted storage.
 - [ ] Confirm external reachability, clear alert state, both schedules and next eligible run. Distinguish repair of telemetry from recovery of the underlying backup.
-- [ ] Record actual RTO/RPO and residual data loss if applicable. Document any manual steps, release divergence, spent time, owners and due dates in Redmine.
+- [ ] Record actual RTO/RPO and residual data loss if applicable. Document any manual steps, release divergence, spent time, owners and due dates.
 - [ ] Restore normal schedules and access, rotate temporary credentials, close the incident and schedule review for SEV-1/2.
 - [ ] Update this runbook after changes to runner identities, release semantics, Grafana collector revisions, holiday dates, Databricks job IDs or recipient.
 
-### Handover review checklist for task 660843
+### Handover review checklist
 
-| Reviewer demonstration | Acceptance evidence |
+| Reviewer demonstration | Acceptance criteria |
 |---|---|
 | Find deployment, start/stop and rollback within one minute | Identify correct workflow, current release, target, owner, verification step and previous record. |
 | Diagnose one alert | Locate the exact title, pending period, first read-only command, impact and escalation path. |
-| Explain and measure service level | Give the allowed window and vantage, calculate good/failed/missing with the correct denominator, attach dated data. |
-| Support a failed data day | Trace scheduled export → private S3 → volume → receipt → Bronze/Silver/Gold; demonstrate approved replay/backfill and attach reconciliation. |
+| Explain and measure service level | Give the allowed window and vantage, calculate good/failed/missing with the correct denominator and state the observation window. |
+| Support a failed data day | Trace scheduled export → private S3 → volume → receipt → Bronze/Silver/Gold; demonstrate approved replay/backfill and reconcile the totals. |
 | Recover from loss | Identify retained recovery point, verify four hashes, restore into isolated targets and record measured RTO/RPO. |
 | Rebuild readiness | Walk §5 from account access to verified release, fresh telemetry and a successful data day. Confirm vault access, contacts, archive ownership and the cutoff for retained records. |
-| Sign-off | `[REVIEWER]` · `[DATE]` · `[EVIDENCE_OR_TICKET_URL]` · `[FOLLOW_UP_OWNER_AND_DATE]` |
+| Sign-off | `[REVIEWER]` · `[DATE]` · `[FOLLOW_UP_OWNER_AND_DATE]` |
 
-**Review boundary, 24 Dec 2026.** The source revision, both application clusters, PROD CronJobs, monitoring workloads, publishing receipt and Databricks job configuration were checked. The WBS and Academy documentation guideline supplied the task criteria; the Redmine API required authenticated access. The rebuild, teardown, restore and notification instructions were reviewed without exercising them on the running environments during this documentation review.
+**Review boundary, 24 Dec 2026.** The source revision, both application clusters, PROD CronJobs, monitoring workloads, publishing receipt and Databricks job configuration were checked. The rebuild, teardown, restore and notification instructions were reviewed without exercising them on the running environments during this documentation review.

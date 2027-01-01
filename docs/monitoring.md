@@ -8,7 +8,7 @@
 | [LearnHub PROD and DEV Uptime Events](https://goldcobra3340.grafana.net/d/a8873a6ee2034d) | Inspect recorded availability events by environment. |
 | [Grafana alert rules](https://goldcobra3340.grafana.net/alerting/list) | Inspect pending, firing, and resolved rules in the `LearnHub Operations` folder. |
 | [Publish LearnHub Monitoring](https://github.com/mirakib/skillforge-lms/actions/workflows/publish-monitoring.yml) | Apply the dashboard, contact points, and alert rules from `main`. |
-| [Verify coverage](#verify-data-and-alerts) | Check the collectors, examine telemetry, and capture evidence. |
+| [Verify coverage](#verify-data-and-alerts) | Check the collectors, examine telemetry, and test alert delivery. |
 | [Repository file map](#repository-file-map) | Find the configuration to edit. |
 
 ## Architecture and data flow
@@ -318,7 +318,7 @@ probe_success{cluster=~"learnhub-(dev|prod)",job="learnhub-catalog-probe"}
 ### Exercise DEV frontend failure and recovery
 
 1. Open the [DEV frontend unavailable rule](https://goldcobra3340.grafana.net/alerting/grafana/learnhub-dev-frontend/view), the operator dashboard, and the recipient inbox.
-2. Run the following only from the DEV WSL Bash terminal while no other DEV deployment is in progress. It checks that the frontend is ready, pauses the DEV ApplicationSet’s auto-sync, scales the frontend to zero, and saves UTC-stamped evidence.
+2. Run the following only from the DEV WSL Bash terminal while no other DEV deployment is in progress. It checks that the frontend is ready, pauses the DEV ApplicationSet’s auto-sync, scales the frontend to zero, and logs UTC timestamps.
 3. After the **frontend** firing email arrives, press **Enter** to restore. The script also restores after seven minutes or when interrupted with `Ctrl-C`. The catalog probe email can arrive separately. [ApplicationSet auto-sync behavior](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/#temporarily-toggling-auto-sync-for-applications-managed-by-applicationsets)
 
 ```bash
@@ -329,7 +329,7 @@ k=(sudo k3s kubectl)
 ns=learnhub-dev
 appset="applicationset.argoproj.io/$ns"
 app="application.argoproj.io/$ns"
-out="$HOME/660806-dev-frontend-$(date -u +%Y%m%dT%H%M%SZ)"
+out="$HOME/learnhub-dev-frontend-$(date -u +%Y%m%dT%H%M%SZ)"
 
 "${k[@]}" get node learnhub-dev -o name
 replicas=$("${k[@]}" -n "$ns" get deploy frontend -o jsonpath='{.spec.replicas}')
@@ -340,7 +340,7 @@ available=$("${k[@]}" -n "$ns" get deploy frontend -o jsonpath='{.status.availab
 original=$("${k[@]}" -n argocd get "$appset" \
   -o jsonpath='{.spec.template.spec.syncPolicy.automated.enabled}')
 mkdir -p "$out"
-printf 'Evidence directory %s\n' "$out"
+printf 'Log directory %s\n' "$out"
 
 set_autosync() {
   "${k[@]}" -n argocd patch "$appset" --type merge \
@@ -387,8 +387,8 @@ read -r -t 420 -p 'Press Enter to restore DEV after the frontend firing email ar
 BASH
 ```
 
-4. Verify the original replica count and a successful rollout in `03-recovery.txt`. Take a recovery screenshot showing the DEV frontend healthy and the relevant time range.
-5. Save the firing and resolved emails with delivery timestamps. If a message is missing after the rule fires or resolves, check the contact point and notification history. [Grafana notification history](https://grafana.com/docs/grafana-cloud/observe-and-act/alert-and-measure-reliability/alerting/monitor-status/view-notification-history/)
+4. Verify the original replica count and a successful rollout in `03-recovery.txt`.
+5. Confirm both the firing and resolved notifications arrive. If a message is missing after the rule fires or resolves, check the contact point and notification history. [Grafana notification history](https://grafana.com/docs/grafana-cloud/observe-and-act/alert-and-measure-reliability/alerting/monitor-status/view-notification-history/)
 
 ## Connect the PROD backup status source
 
@@ -414,7 +414,7 @@ sudo k3s kubectl -n argocd get application learnhub-monitoring -o wide
 - Match the Job and time in Kubernetes, Loki and the inbox. A backup completes when the Job succeeds and the manifest lists the four required files. Inspect Kubernetes events if the Job could not start or ended before writing a terminal log.
 - A stale panel can result from a collector revision that missed the original run or from the age filter. Verify the manifest, current monitoring revision and fresh Job events separately.
 - The previous host cron and `backup-events.sh` were used before the Kubernetes migration. Current PROD uses the CronJob. The chart retains a read-only legacy reader for `/var/log/learnhub/backup-status.jsonl`.
-- Review the [data-jobs setup](data-jobs.md), [backup ADR](adr/0011-prod-backup-schedule-and-status.md), and [restore evidence](07-recovery.md).
+- Review the [data-jobs setup](data-jobs.md), [backup ADR](adr/0011-prod-backup-schedule-and-status.md), and [restore procedure](07-recovery.md).
 
 ## Validate or roll back
 
@@ -456,16 +456,10 @@ sudo k3s kubectl -n learnhub-dev get deployment frontend courses
 | Roll back cluster monitoring | Apply the previous reviewed SHA using the same environment values in [Register the monitoring application](#5-register-the-monitoring-application), then confirm Argo health and ingestion. |
 | Roll back Grafana configuration | Restore the previous dashboard and rule definitions on `main`, then run **Publish LearnHub Monitoring** again. The publisher updates resources by their existing UIDs. |
 
-### Task evidence and retention
-
-| Task | Capture |
-| --- | --- |
-| [#660805](https://redmine.bjitgroup.com/issues/660805) | Operator dashboard with timestamped readiness for both clusters, a structured log example, and retention configuration evidence. |
-| [#660806](https://redmine.bjitgroup.com/issues/660806) | Frontend baseline, failure, and recovery output, firing email and timestamp, and dashboard recovery screenshot. Include the resolved email if delivered. |
-| [#660808](https://redmine.bjitgroup.com/issues/660808) | Measurement output for the approved external availability window, target, source, and missing samples. |
+### Log retention and availability
 
 - The 99% API rule uses frontend access logs over its configured rolling window. The external PROD SLI measures a specific catalog request at public ingress across 480 scheduled slots. Use the probe CSV for the SLI report. [SLI procedure](service-level-target-and-signals.md#learner-availability)
-- The WBS specifies seven-day log retention. Grafana Cloud Free documents a 14-day default minimum. Record the effective stack setting or the reviewer’s approved exception before marking the seven-day requirement verified. [WBS evidence requirements](02-wbs.md#w3-s2-t2--publish-health-checks-structured-logs-and-an-operator-dashboard) · [Grafana Cloud log retention](https://grafana.com/docs/grafana-cloud/platform/pricing-and-usage/logs/#retention)
+- The WBS specifies seven-day log retention. Grafana Cloud Free documents a 14-day default minimum. Record the effective stack setting or the reviewer’s approved exception before marking the seven-day requirement verified. [Grafana Cloud log retention](https://grafana.com/docs/grafana-cloud/platform/pricing-and-usage/logs/#retention)
 
 ## Repository file map
 

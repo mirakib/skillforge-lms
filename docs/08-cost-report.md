@@ -2,8 +2,6 @@
 
 **Version 1.0 · 24 December 2026 · Checkpoint 4**
 
-**Task** [#660842 · W4-S3-T3](https://redmine.bjitgroup.com/issues/660842)
-
 **Second check** 24 Dec 2026, 10:13:36 Asia/Dhaka (04:13:36 UTC)
 
 **Scope** AWS costs matching both project tags `Owner=trainee-30255` and `Project=learnhub`. Billing covers all regions. The PROD inventory and EC2 runtime checks cover Singapore (`ap-southeast-1`). All amounts are USD.
@@ -22,14 +20,14 @@
 
 The posted total and the usage estimate cover overlapping periods. The project ceiling is **$10 through teardown including applicable tax**. The forecasts use project-tagged amounts and pre-tax usage rates. The export returned no attributable tax or credit lines for these tags, so the final invoice may differ. [Project budget](03-project-plan.md)
 
-**24 December shutdown observation.** EC2 inventory showed the PROD instance stopped, with its state transition recorded at **17:00:26 Asia/Dhaka**. The posted cost figures above remain the morning billing snapshot. [Shutdown and review task #660847](https://redmine.bjitgroup.com/issues/660847)
+**24 December shutdown observation.** EC2 inventory showed the PROD instance stopped, with its state transition recorded at **17:00:26 Asia/Dhaka**. The posted cost figures above remain the morning billing snapshot.
 
 ## Two dated Cost Explorer checks
 
 | Check | Captured in Asia/Dhaka | Posted USD | Billed EC2 hours | Latest compute date (UTC) |
 | --- | --- | --- | --- | --- |
-| 21 December · #660840 | 21 Dec 2026, 19:01:36 | $3.8121986942 | 59.669720 | 2026-12-18 |
-| 24 December · #660842 | 24 Dec 2026, 10:13:36 | $5.1297225382 | 82.148055 | 2026-12-23 |
+| 21 December | 21 Dec 2026, 19:01:36 | $3.8121986942 | 59.669720 | 2026-12-18 |
+| 24 December | 24 Dec 2026, 10:13:36 | $5.1297225382 | 82.148055 | 2026-12-23 |
 | Change |  | $1.3175238440 | 22.478335 |  |
 
 EC2 compute and gp3 account for **$1.30485 of the $1.31752 increase**. Cost Explorer now reports $0.55428 for 21 December UTC. The first check had no matching rows for that date. The second check shows partial recent charges and no rows for 24 December at the cutoff. AWS marked the days with reported charges as estimated. [AWS Cost Explorer refresh timing](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html)
@@ -182,23 +180,5 @@ The 28 and 29 December scenarios match the alternative presentation dates. The 3
 | Original 4-hour budget assumption | 88 | $4.15 | $0.44 | $2.88 | $0.16 | **$7.64** |
 
 The current 8-hour schedule puts a full month's operating cost above the $10 project ceiling. The December handover projection reflects the shorter project period and the modeled teardown.
-
-## Embedded billing evidence
-
-The dated exports used `aws ce get-cost-and-usage` with `DAILY` granularity, `UnblendedCost` and `UsageQuantity`, grouped by `SERVICE` and `USAGE_TYPE`. Filters required both project tags shown in the scope. The first request covered `2026-11-30` through `2026-12-22` exclusive. The second covered `2026-11-30` through `2026-12-25` exclusive. The following are the raw-precision charges by AWS service label.
-
-| AWS service | 21 Dec USD | 24 Dec USD |
-| --- | --- | --- |
-| Amazon EC2 Container Registry (ECR) | 0.0231815845 | 0.0308532812 |
-| Amazon Elastic Compute Cloud - Compute | 2.8164238079 | 3.8774012199 |
-| Amazon Simple Storage Service | 0.0021211159 | 0.0027571662 |
-| CloudWatch Events | 0.0000000000 | 0.0000000000 |
-| EC2 - Other | 0.9704721859 | 1.2187108709 |
-| **Total** | **3.8121986942** | **5.1297225382** |
-
-| Dated Cost Explorer output | SHA-256 |
-| --- | --- |
-| 21 December | `328e2cde8c207304e28f981e60b9ada12d886aa7caf3afa073b89989987e53c4` |
-| 24 December | `dda10c7e3a836276d5d15d2722fe79c9b5bd3cbfdd6c9c0a27e56b99dfed5250` |
 
 The forward calculation uses **modeled cost at cutoff + remaining runtime × (compute + IPv4 hourly rates) + days retained × daily storage and low-volume request/transfer estimate**. Date, week, AWS service and charge-type totals all reconcile before formatting.

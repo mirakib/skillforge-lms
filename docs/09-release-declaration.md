@@ -7,7 +7,6 @@
 | Release | Git tag [`v1.0.0`](https://github.com/mirakib/skillforge-lms/tree/v1.0.0) |
 | Source and chart revision | `60a3038f678152bc0a50e4136b34baee4722bc16` |
 | Deployment | GitHub Actions run `51559695242`, attempt **3**, finished **16:31:49 Asia/Dhaka** |
-| Operator record | [Release declaration task #660850](https://redmine.bjitgroup.com/issues/660850) · [Final release submission #660851](https://redmine.bjitgroup.com/issues/660851) |
 
 ## What is deployed
 
@@ -39,21 +38,21 @@ The PROD-only `data-jobs` image at release verification was `sha256:e993477e3ff6
 
 | Check | Recorded result |
 |---|---|
-| DEV | Preflight and the instructor-to-student deployment smoke passed. Argo matched the expected revision and image digests. [DEV verification](https://github.com/mirakib/skillforge-lms/actions/runs/51559695242/job/159369207466) |
-| PROD | Promoted after DEV verified. Argo, workload images, and HTTP checks for `/`, `/health/live`, `/api/courses/catalog` passed. [PROD verification](https://github.com/mirakib/skillforge-lms/actions/runs/51559695242/job/159371654073) |
-| Sources and SBOMs | The dependency and secret scan outputs were empty. The source scan reported **five warnings** and passed the gate. Release artifacts contain the manifest and **eight CycloneDX SBOMs**. [Publishing run and artifacts](https://github.com/mirakib/skillforge-lms/actions/runs/51559695242/attempts/3) |
-| Container findings | **0 critical, 144 high, 420 medium, 303 low and 58 unknown** across the eight image reports, counted per image. The same finding can appear in more than one image. High findings by image: Courses 20, Enrollments 20, Frontend 3, MongoDB 53, Notifications 1, PostgreSQL 23, RabbitMQ 4, Users 20. [Image-check artifact](https://github.com/mirakib/skillforge-lms/actions/runs/51559695242/artifacts/17757720938) |
-| Availability | Controlled PROD rollback drill had **461 successful and 0 failed public catalog requests** in its logged window. The documented objective is **99.0% across 480 eligible external minute slots** on an approved working day. The retained evidence reviewed here does not establish that full-window result. [Measurement procedure](service-level-target-and-signals.md#learner-availability) · [SLI task #660808](https://redmine.bjitgroup.com/issues/660808) |
+| DEV | Preflight and the instructor-to-student deployment smoke passed. Argo matched the expected revision and image digests. |
+| PROD | Promoted after DEV verified. Argo, workload images, and HTTP checks for `/`, `/health/live`, `/api/courses/catalog` passed. |
+| Sources and SBOMs | The dependency and secret scan outputs were empty. The source scan reported **five warnings** and passed the gate. Release artifacts contain the manifest and **eight CycloneDX SBOMs**. |
+| Container findings | **0 critical, 144 high, 420 medium, 303 low and 58 unknown** across the eight image reports, counted per image. The same finding can appear in more than one image. High findings by image: Courses 20, Enrollments 20, Frontend 3, MongoDB 53, Notifications 1, PostgreSQL 23, RabbitMQ 4, Users 20. |
+| Availability | Controlled PROD rollback drill had **461 successful and 0 failed public catalog requests** in its logged window. The documented objective is **99.0% across 480 eligible external minute slots** on an approved working day. The full-window result has yet to be established. [Measurement procedure](service-level-target-and-signals.md#learner-availability) |
 | Recovery | Isolated database restore **5m 19s**, recovery point **~4h 11m** old, **166** matching records. Controlled PROD rollback **~2m 52s** after failed candidate verification. [Recovery report](07-recovery.md) |
-| Data operations | Scheduled 24 December backup manifest was present. The 24 December export had a validation receipt, and Databricks load was successful. [Scheduled loader run](https://dbc-9e65404d-a1d6.cloud.databricks.com/?o=7474645105769158#job/155838253290399/run/568576681438738) |
+| Data operations | Scheduled 24 December backup manifest was present. The 24 December export had a validation receipt, and Databricks load was successful. |
 | AWS cost | **$5.13** posted at the second check, **$12.23** modeled normal month, **$0.52** modeled eight-hour presentation day. Refer to the report for billing lag, estimates and tax assumptions. [AWS Cost Report](08-cost-report.md) |
-| Christmas shutdown | EC2 inventory confirmed `stopped` after the release. State transition time **24 December, 17:00:26 Asia/Dhaka**. [Shutdown and review #660847](https://redmine.bjitgroup.com/issues/660847) |
+| Christmas shutdown | EC2 inventory confirmed `stopped` after the release. State transition time **24 December, 17:00:26 Asia/Dhaka**. |
 
 ## Known issues and recovery point
 
 - Attempts 1 and 2 of the release stopped at DEV preflight. Attempt 1 hit a login **504**. Attempt 2 hit an enrollment **502** after a readiness **503**. Both stopped before promoting either environment. Attempt 3 passed the full DEV smoke and PROD verification. The underlying cause of every DEV latency spike remains open. Keep the existing gates.
 - PROD is a single scheduled EC2 node with local volumes and approved source ranges. Workday stops are expected. Restore and rollback cover different failure paths. Revert only against a compatible database, and keep the last verified backup outside the teardown boundary. [Operations Runbook](06-runbook.md)
 - The prior verified application release was `v0.9.3` at `79794e7b527d9263a2b0503734adccfd010c3d21`. Use the last healthy per-environment GitOps record and verify it against runtime state during recovery.
-- Residual audit items include tighter ECR publishing access, confirming effective Grafana retention, and recording a scored full-window external SLI. [Security audit #660841](https://redmine.bjitgroup.com/issues/660841)
+- Residual audit items include tighter ECR publishing access, confirming effective Grafana retention, and recording a scored full-window external SLI.
 
-[Final Technical Specification](04-technical-specification.md) · [Checkpoint 4 evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_4_Evidence)
+[Final Technical Specification](04-technical-specification.md)

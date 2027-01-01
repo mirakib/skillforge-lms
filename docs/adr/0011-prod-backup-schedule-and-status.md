@@ -13,4 +13,4 @@
 
 A **scheduled 23 December** backup supplied the isolated PostgreSQL/MongoDB restore. The drill reached verified application recovery in **5m 19s**, with a recovery-point age of roughly **4h 11m** and **zero mismatches across 166 compared records**.
 
-**Evidence** · [Backup task #660834](https://redmine.bjitgroup.com/issues/660834) · [Restore task #660835](https://redmine.bjitgroup.com/issues/660835) · [CronJob templates](../../infra/helm/learnhub/templates/data-jobs.yaml) · [PROD Alloy log sources](../../infra/helm/monitoring/values-prod.yaml) · [Operator runbook](../06-runbook.md)
+**Implementation** · [CronJob templates](../../infra/helm/learnhub/templates/data-jobs.yaml) · [PROD Alloy log sources](../../infra/helm/monitoring/values-prod.yaml) · [Operator runbook](../06-runbook.md)

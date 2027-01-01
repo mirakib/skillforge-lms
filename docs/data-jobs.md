@@ -69,14 +69,14 @@ sudo k3s kubectl -n learnhub-prod create job \
 
 Run the export verification after 15:25 Dhaka time to check that day's cutoff. Export and backup pods skip weekends and configured holidays. Review resource headroom before running both jobs close together.
 
-| Verify | Evidence |
+| Verify | Expected result |
 |---|---|
 | Export | Job log, S3 key, row count and SHA-256, identical Unity Catalog file, successful Databricks run ID |
 | Backup | Job log, four objects and manifest, checksum and size entries, isolated restore check |
 | Alerts | Job events in Loki, backup email delivery, and the PROD enrollment export failure rule |
 | S3 path | The backup and export reached the intended private buckets through the gateway |
 
-For an existing host migration, retire `/etc/cron.d/learnhub-database-backup` after the Kubernetes backup is verified. A fresh rebuild uses the Kubernetes schedule. In verified PROD both CronJobs are enabled; the host cron is retired. [Recovery evidence](07-recovery.md#backup-and-recovery-inputs) · [Monitoring job logs](monitoring.md#connect-the-prod-backup-status-source)
+For an existing host migration, retire `/etc/cron.d/learnhub-database-backup` after the Kubernetes backup is verified. A fresh rebuild uses the Kubernetes schedule. In verified PROD both CronJobs are enabled; the host cron is retired. [Recovery procedures](07-recovery.md#backup-and-recovery-inputs) · [Monitoring job logs](monitoring.md#connect-the-prod-backup-status-source)
 
 ## Retry a failed export
 

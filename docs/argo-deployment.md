@@ -2,7 +2,7 @@
 
 **Version 2.2 · 24 December 2026 · Manual versioned releases and v1.0.0 verification**
 
-The [v1.0.0 release declaration](09-release-declaration.md) records the checked DEV and PROD revisions, eight image digests, and scan evidence. To recover an already tagged release that stopped before promotion, diagnose the failed stage and re-run the original workflow during the approved window. The version field is for new release tags. [Preflight and recovery guidance](06-runbook.md#release-to-dev-and-promote-to-prod)
+The [v1.0.0 release declaration](09-release-declaration.md) records the checked DEV and PROD revisions, eight image digests, and scan results. To recover an already tagged release that stopped before promotion, diagnose the failed stage and re-run the original workflow during the approved window. The version field is for new release tags. [Preflight and recovery guidance](06-runbook.md#release-to-dev-and-promote-to-prod)
 
 | I want to | Start here |
 |---|---|
@@ -69,18 +69,18 @@ The [v1.0.0 release declaration](09-release-declaration.md) records the checked 
 | **Release Verification** | Checks all eight ECR digests and creates the requested version tag with a manifest and SBOMs. | Download **`learnhub-published-release`** and open **`release.json`**. |
 | **Deploy and Verify DEV** | Checks the cluster and current release, writes `infra/gitops/releases/dev.json`, waits for Argo CD, and smoke-tests the application. | **Verify Argo Sync and Application Health** succeeds. |
 | **Promote and Verify PROD** | Runs after DEV verification passes on a `dev-and-prod` run. Checks the target and writes the same verified image digests to `infra/gitops/releases/production.json`. | **Verify Argo Sync and Application Health** succeeds in PROD. |
-| **Write Pipeline Summary** | Reports the scope, tests, scan results, image references, SBOMs, deployment and recovery. | Open the run's **Summary**. Held and failed runs show the available evidence and stage outcomes. |
+| **Write Pipeline Summary** | Reports the scope, tests, scan results, image references, SBOMs, deployment and recovery. | Open the run's **Summary**. Held and failed runs show the stage outcomes. |
 
 - **GitHub Actions** writes each environment's desired release to Git. **Argo CD Core** watches that file, renders the Helm chart from its pinned `chart_revision`, and syncs Kubernetes. **Kustomize** configures Argo CD Core during bootstrap. [ApplicationSet](../infra/gitops/applicationset.yaml) · [Argo CD Helm integration](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/)
 - **PROD preflight** resolves the current EC2 public IPv4 address from **`PROD_INSTANCE_ID`**. An existing numeric `production` URL also goes through this lookup. The resolved URL is reused for the run's smoke and rollback verification. Scheduled stop/start cycles between runs require no GitHub IP update. If EC2 restarts mid-run, check the next preflight's resolved address.
 - **Argo `REVISION`** shows the pinned chart/source commit. Each environment also gets its own later GitOps commit writing the release record. Both GitOps records can point to the same source commit and image digests.
-- **PROD approval evidence.** The owner's `dev-and-prod` dispatch authorizes the workflow path, and successful DEV verification gates the PROD job. If the repository's `production` environment has required reviewers, approve the waiting job in the GitHub Actions run and capture that approval separately from a security-hold decision. [Deployment ADR](adr/0008-argo-core-promotion-and-rollback.md)
+- **PROD approval.** The owner's `dev-and-prod` dispatch authorizes the workflow path, and successful DEV verification gates the PROD job. If the repository's `production` environment has required reviewers, approve the waiting job in the GitHub Actions run. [Deployment ADR](adr/0008-argo-core-promotion-and-rollback.md)
 
 ## Review a security hold
 
 1. Open the held run's **Summary** and find **ECR Publishing Held**. A held run can show a green result. The publishing, release verification, and deployment steps are skipped.
 2. Under **Artifacts**, download **`learnhub-review-<source SHA>`** and open **`review.json`**. It lists the release version, scanned commit, scan settings, and findings. The review artifact is retained for **7 days**. [Download GitHub Actions artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
-3. Copy the number after **`/actions/runs/`** from the held run's URL. For example, `49977990241` is the numeric ID in [this held run](https://github.com/mirakib/skillforge-lms/actions/runs/49977990241).
+3. Copy the number after **`/actions/runs/`** from the held run's URL.
 4. As the repository owner, open **Run workflow** on **`main`**. Fill in the fields below.
 
 | Form field | Accept the recorded findings for this release | Reject the release |
@@ -95,7 +95,7 @@ The [v1.0.0 release declaration](09-release-declaration.md) records the checked 
 - **`proceed` requires `main` to still point to the scanned commit.** If `main` has moved, run the selected scans on the current commit and review that result.
 - A proceed decision only accepts the findings from the recorded review. Newly detected findings can hold the next run again.
 - If GitHub reports that a decision already exists, use **Re-run jobs** on the original **decision run** to retry it. If the held artifact expired and the commit is still held, the planner requires a new commit for review.
-- A clean `build` with **`dev-and-prod`** completes in one workflow run. The example approval and deployment are available in a separate [decision and rollout run](https://github.com/mirakib/skillforge-lms/actions/runs/49979847606).
+- A clean `build` with **`dev-and-prod`** completes in one workflow run.
 
 ## Verify, diagnose, and recover
 
@@ -162,7 +162,7 @@ sudo k3s kubectl -n "$learnhub_namespace" get deployments,statefulsets,pods,pvc
 - If verification fails after a GitOps update, **Restore Previous Release in Git** restores the earlier record while that failed candidate is still current. **Verify Recovery and Run Smoke Tests** verifies that Argo restored it. For a canceled or interrupted run, inspect the current Git release record and live Argo status before retrying.
 - A successful **`rehearse-dev-rollback`** exercise shows an overall failed run because the verification job intentionally failed. Confirm the restore and recovery jobs succeeded and DEV shows the recovered revision.
 - The first deploy to an empty cluster has no earlier release to restore. Diagnose and correct a first-install failure before retrying. Database recovery uses its own backup or migration procedure.
-- The Checkpoint 3 courses drill exercised a different failure point: the candidate failed readiness, the previous replica kept serving, and the recovered digest matched the baseline. Its 1,331 successful catalog probes are recorded in the checkpoint evidence. [Rollback #660799](https://redmine.bjitgroup.com/issues/660799) · [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence)
+- The Checkpoint 3 courses drill exercised a different failure point: the candidate failed readiness, the previous replica kept serving, and the recovered digest matched the baseline. All 1,331 catalog probes succeeded during that drill.
 
 ## Open and check LearnHub
 

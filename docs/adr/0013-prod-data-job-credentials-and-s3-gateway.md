@@ -11,4 +11,4 @@
 | **Network and S3** | Use the S3 gateway and scoped role/prefix policy for project data. Preserve the policy's explicit AWS-managed read paths required for ECR layers and SSM artifacts. Restore uses separately authorized access. |
 | **Consequences** | A replacement PROD node requires the broker service, its role mappings, and its socket to be installed before enabling the CronJobs. Role, S3 endpoint and Kubernetes policy must agree; diagnose the denied boundary before widening permissions. |
 
-**Evidence** · [Security audit #660841](https://redmine.bjitgroup.com/issues/660841) · [Data-job IAM](../../infra/terraform/environments/prod/data-jobs.tf) · [S3 endpoint policy](../../infra/terraform/environments/prod/s3-endpoint.tf) · [Credential broker](../../infra/data-jobs/credential-broker.py) · [Operator guide](../06-runbook.md)
+**Implementation** · [Data-job IAM](../../infra/terraform/environments/prod/data-jobs.tf) · [S3 endpoint policy](../../infra/terraform/environments/prod/s3-endpoint.tf) · [Credential broker](../../infra/data-jobs/credential-broker.py) · [Operator guide](../06-runbook.md)

@@ -9,4 +9,4 @@
 | **Alternative** | A different region would require a new check of Academy access and instance availability, plus new region-specific release and state configuration. |
 | **Trade-offs** | The single-node, single-region setup has no regional failover. A region change requires coordinated updates to the Terraform backend, PROD inputs, ECR references and DEV pull configuration. |
 
-**Traceability** · [Project plan](../03-project-plan.md) · [PROD provisioning #660777](https://redmine.bjitgroup.com/issues/660777) · [PROD inputs](../../infra/terraform/environments/prod/prod.tfvars.example) · [S3 backend example](../../infra/terraform/environments/prod/backend.hcl.example)
+**Traceability** · [Project plan](../03-project-plan.md) · [PROD inputs](../../infra/terraform/environments/prod/prod.tfvars.example) · [S3 backend example](../../infra/terraform/environments/prod/backend.hcl.example)

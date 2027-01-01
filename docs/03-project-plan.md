@@ -3,7 +3,7 @@
 **Version 2.0 · 18 December 2026 · Checkpoint 3 delivery update**
 
 **Owner** Moshrekul Islam, DevOps engineer · **Start** 1 December 2026 · **Target end** 30 December 2026  
-**Host region** AWS Asia Pacific (Singapore), `ap-southeast-1` · [Project Plan #659892](https://redmine.bjitgroup.com/issues/659892)
+**Host region** AWS Asia Pacific (Singapore), `ap-southeast-1`
 
 **Revision history** 0.3 (7 Dec), Checkpoint 1 plan. 2.0 (18 Dec), Checkpoint 3 results, current PROD schedule and cost, and Week 4 dependencies.
 
@@ -29,19 +29,12 @@ Availability and recovery targets are proposed for engineering lead review. [BRD
 
 | Phase / Milestone | Key Deliverable | Owner | Target Date | Dependencies |
 | --- | --- | --- | --- | --- |
-| W1 · Plan approval | Local Compose demo, BRD, WBS, Project Plan, TSD v1, Redmine hierarchy, Databricks sample | DevOps | 4 Dec | Local stack and workspace |
-| W2 · Platform live | Rebuild evidence and smoke tests for K3s DEV and Singapore PROD | DevOps | 11 Dec | W1 approval, AWS access, images |
-| W3 · Safe releases | Approved promotion, rollback, dashboard, delivered alert, measured service level | DevOps | 18 Dec | Healthy environments, approval window |
-| W4 · Operational readiness | Restore and security evidence, daily report with duplicate-free replay, cost and handover documents | DevOps | 24 Dec | Backups, reporting job, release evidence |
+| Week 1 · Plan approval | Local Compose demo, BRD, WBS, Project Plan, TSD v1, Databricks sample | DevOps | 4 Dec | Local stack and workspace |
+| Week 2 · Platform live | Rebuilds and smoke tests for K3s DEV and Singapore PROD | DevOps | 11 Dec | Week 1 approval, AWS access, images |
+| Week 3 · Safe releases | Approved promotion, rollback, dashboard, delivered alert, measured service level | DevOps | 18 Dec | Healthy environments, approval window |
+| Week 4 · Operational readiness | Restore and security checks, daily report with duplicate-free replay, cost and handover documents | DevOps | 24 Dec | Backups, reporting job, verified release |
 | Release package | Declaration and slides | DevOps | 24 Dec, 17:00 BDT | Verified versions and results |
-| Freeze and handover | Feature freeze, release tag, live demo, cleanup proof, reflection | DevOps | 28–30 Dec, provisional | Confirmed slot and frozen build |
-
-| Milestone progress | Evidence and dependency |
-| --- | --- |
-| **Checkpoint 1** | The Databricks sample and the local Compose smoke test passed on 7 Dec. Confirm engineering lead approval in the review record. [Evidence #659900](https://redmine.bjitgroup.com/issues/659900) |
-| **Checkpoint 2** | The DEV and PROD workload, deployment and rebuild evidence is on the project wiki. [Checkpoint 2 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_2_Evidence) |
-| **Checkpoint 3** | The published evidence covers same-digest promotion, DEV rollback, and Grafana operations. The demonstration task is resolved. Check the notification artifact, full-window PROD SLI and reviewer decisions in their source records. [Checkpoint 3 Evidence](https://redmine.bjitgroup.com/projects/ysd_b6_devops_final_project_trainee_30255/wiki/Checkpoint_3_Evidence) · [Demo #660818](https://redmine.bjitgroup.com/issues/660818) |
-| **Checkpoint 4** | Build on the captured backup and one-time data path. The remaining proof includes isolated restore, scoped security tests, scheduled enrollment export and Databricks load, report replay, and updated cost and operating documentation. [Week 4 WBS](02-wbs.md#week-4--prove-operational-readiness-and-complete-the-client-handover) |
+| Freeze and handover | Feature freeze, release tag, live demo, cleanup, reflection | DevOps | 28–30 Dec, provisional | Confirmed slot and frozen build |
 
 Use 24 Dec as the working submission deadline and confirm the presentation slot before freeze. [Milestone references](02-wbs.md#release-and-handover-milestone-references)
 
@@ -77,7 +70,7 @@ Use 24 Dec as the working submission deadline and confirm the presentation slot 
 | Observed EC2 running time | 59 h 05 m 06 s |
 | Observed running time outside the planned operating window | 13 h 53 m 44 s |
 
-The two cost amounts cover overlapping usage. The comparison was collected at **18:35 Asia/Dhaka on 18 December**. Compute, public IPv4 and storage are the main forecast inputs. Grafana Cloud Free is the monitoring baseline. Refresh the projection before extending runtime or committing to a final total. [Midweek cost and shutdown #660814](https://redmine.bjitgroup.com/issues/660814) · [Second cost check #660831](https://redmine.bjitgroup.com/issues/660831)
+The two cost amounts cover overlapping usage. The comparison was collected at **18:35 Asia/Dhaka on 18 December**. Compute, public IPv4 and storage are the main forecast inputs. Grafana Cloud Free is the monitoring baseline. Refresh the projection before extending runtime or committing to a final total.
 
 ## 6. Top risks and mitigation
 
@@ -86,14 +79,14 @@ The two cost amounts cover overlapping usage. The comparison was collected at **
 | Singapore access or quota blocks PROD | H | Verify regional permissions and inventory existing resources before provisioning. | DevOps |
 | Single PROD node fails or saturates | H | Measure headroom, verify restart, and rehearse restore. | DevOps |
 | PROD runner loses its private API connection or EC2 is replaced | H | Check the Session Manager tunnel and `PROD_INSTANCE_ID`. Preflight resolves the current public address for the smoke checks. | DevOps |
-| Alert or SLI evidence is incomplete at handover | M | Check the delivered alert record, effective retention and complete external sample output against the acceptance criteria. | DevOps |
+| Alert delivery or the SLI measurement is incomplete at handover | M | Check the delivered alert record, effective retention and complete external sample output against the acceptance criteria. | DevOps |
 | Export misses shutdown or Databricks quota | M | Export earlier, retain raw data, and test replay. | DevOps |
 | 24 Dec has 21.5 hours scheduled | H | Advance release prep and confirm the presentation slot. | Engineering lead |
 | Extra runtime or charges exceed budget | H | Check the forecast before extending PROD hours. Shift optional work to local DEV. | DevOps |
 
 ## 7. Governance and cadence
 
-- **Weekly** — Review live evidence and decisions with the engineering lead at each checkpoint.
-- **Daily** — Update Redmine status, blockers, and time. Link GitHub commits and evidence.
+- **Weekly** — Review project progress and decisions with the engineering lead at each checkpoint.
+- **Daily** — Review progress, blockers, and time spent.
 - **Cost** — Track runtime daily, review Cost Explorer twice weekly, and stop PROD outside scheduled windows.
-- **Scope changes** — Record schedule, cost, and acceptance impacts in Redmine. Engineering lead approves changes.
+- **Scope changes** — Record schedule, cost, and acceptance impacts. Engineering lead approves changes.

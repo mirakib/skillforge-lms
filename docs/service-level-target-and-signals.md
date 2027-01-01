@@ -1,8 +1,7 @@
 # LearnHub service-level target and monitoring signals
 
-**Task** W3-S2-T1 · [Redmine #660800](https://redmine.bjitgroup.com/issues/660800)
 
-**Status** Proposed for reviewer agreement. Record the reviewer, agreed measurement date, and approval reference in Redmine.
+**Status** Proposed for reviewer agreement. Record the reviewer, agreed measurement date, and approval.
 
 ## Learner availability
 
@@ -17,7 +16,7 @@ The service-level indicator (SLI) measures whether a learner can open the public
 | **Measurement window** | One agreed operating day from **09:00 inclusive to 17:00 exclusive**, **Asia/Dhaka**. This gives **480** scheduled minute slots. Apply the published weekday and holiday schedule. [PROD schedule](04-technical-specification.md#16-operations-and-maintenance) |
 | **Eligible slots** | Every scheduled probe during the approved window. In-window startup delays and unplanned outages remain eligible. Weekends, holidays, and time outside operating hours are excluded. |
 | **Missing samples** | Report missed slots separately from request failures. The proposed calculation keeps both in the denominator so monitor gaps cannot inflate the result. |
-| **Recorded fields** | UTC timestamp, environment, probe path, status code, latency, and a failure category. Keep request credentials and response bodies out of the evidence. |
+| **Recorded fields** | UTC timestamp, environment, probe path, status code, latency, and a failure category. Keep request credentials and response bodies out of probe output. |
 
 ```text
 Availability (%) = 100 × successful samples ÷ eligible scheduled slots
@@ -40,7 +39,7 @@ Set **`PROD_URL`** to the live ingress origin and **`SLO_DAY`** to the agreed wo
 ```bash
 PROD_URL='http://<current-prod-host>'
 SLO_DAY='YYYY-MM-DD'
-PROBE_CSV="660808-catalog-probes-${SLO_DAY}-$(date -u +%s).csv"
+PROBE_CSV="learnhub-catalog-probes-${SLO_DAY}-$(date -u +%s).csv"
 
 python3 -u - "$PROD_URL" "$SLO_DAY" >"$PROBE_CSV" <<'PY'
 import csv
@@ -123,14 +122,14 @@ start = datetime.combine(day, time(9), ZoneInfo("Asia/Dhaka")).astimezone(timezo
 end = start + timedelta(hours=8)
 expected = {start + timedelta(minutes=i) for i in range(480)}
 samples = {}
-with Path(sys.argv[1]).open(newline="", encoding="utf-8") as evidence:
-    for row in csv.DictReader(evidence):
+with Path(sys.argv[1]).open(newline="", encoding="utf-8") as samples:
+    for row in csv.DictReader(samples):
         slot = datetime.fromisoformat(row["scheduled_utc"])
         result = row["result"]
         if (slot not in expected or slot in samples
             or row["environment"] != "prod" or row["path"] != "/api/courses/catalog"
             or result not in {"PASS", "FAIL", "MISSING"}):
-            raise SystemExit(f"Review the evidence for unexpected or duplicate slot {slot}")
+            raise SystemExit(f"Check the CSV for unexpected or duplicate slot {slot}")
         samples[slot] = result
 
 counts = Counter(samples.get(slot, "MISSING") for slot in expected)
@@ -254,20 +253,11 @@ k exec rabbitmq-0 -c rabbitmq -- df -P /var/lib/rabbitmq
 | **Five consecutive increases in the one-minute outbox or ready-message count**, or **three observations with waiting messages and zero consumers** | Include the queue or outbox name, counts, and latest consumer status. Treat these as initial thresholds for review against the measured baseline. | Backlog drains to its normal range and the consumer is available. |
 | **PVC filesystem use is at least 80% for five minutes** | Include workload, mount path, usage percentage, and available space. Treat 80% as an initial warning threshold. | Usage drops below the agreed threshold. |
 
-Show one health entry per workload in the operator dashboard and use the public catalog probe for the learner availability result. Keep PROD logs for **seven days** and include the service name, environment, and UTC timestamps in alert evidence. [BRD health, alerting, and retention requirements](01-brd.md)
+Show one health entry per workload in the operator dashboard and use the public catalog probe for the learner availability result. Keep PROD logs for **seven days** and include the service name, environment, and UTC timestamps in alerts. [BRD health, alerting, and retention requirements](01-brd.md)
 
 ### Triage sequence
 
 1. Compare the external catalog result with the frontend liveness result. If both fail, check PROD EC2 state, the public origin, and ingress reachability first.
 2. If frontend liveness passes and the catalog fails, check Courses readiness, its ready endpoints and logs, then PostgreSQL. A healthy frontend alone does not establish learner availability.
 3. If the catalog passes and a dependency alert fires, follow the affected service path. For example, check Notifications readiness, RabbitMQ consumers, the enrollment outbox, and MongoDB ping for delayed notifications.
-4. Record the first observed failure, affected workload, most recent evidence, and recovery time. Include the probe result after recovery so the operator can tie infrastructure health back to the learner-facing service.
-
-## Checkpoint evidence
-
-| Task | Evidence |
-|---|---|
-| **W3-S2-T1** | Attach or link this specification and record the agreed target, observation date, and reviewer. [#660800](https://redmine.bjitgroup.com/issues/660800) |
-| **W3-S2-T2** | Show that the dashboard covers all eight workloads and that health checks and structured logs are available. [#660805](https://redmine.bjitgroup.com/issues/660805) |
-| **W3-S2-T3** | Save a delivered alert and verification of service recovery after a controlled failure. [#660806](https://redmine.bjitgroup.com/issues/660806) |
-| **W3-S2-T4** | Report the measured SLI, the exact window, success and failure counts, missing samples, and the result against the agreed SLO. [#660808](https://redmine.bjitgroup.com/issues/660808) |
+4. Record the first observed failure, affected workload, latest probe result, and recovery time. Include the probe result after recovery so the operator can tie infrastructure health back to the learner-facing service.
